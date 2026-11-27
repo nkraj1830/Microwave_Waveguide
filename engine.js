@@ -23,30 +23,33 @@ const WG = (() => {
 
   // [topic, plain text for the Excel sheet, LaTeX for the website]
   const FORMULAS = [
-    ["Cutoff frequency",
-      "fc = c / (2 sqrt(er mur)) * sqrt((m/a)^2 + (n/b)^2)",
-      String.raw`f_c = \frac{c}{2\sqrt{\varepsilon_r\mu_r}}\sqrt{\left(\frac{m}{a}\right)^2+\left(\frac{n}{b}\right)^2}`],
-    ["Phase constant",
-      "beta = (2 pi f sqrt(er mur) / c) * sqrt(1 - (fc/f)^2)",
-      String.raw`\beta = \frac{2\pi f\sqrt{\varepsilon_r\mu_r}}{c}\sqrt{1-\left(\frac{f_c}{f}\right)^2}`],
-    ["Phase velocity",
-      "vp = omega / beta (always greater than c / sqrt(er mur))",
-      String.raw`v_p = \frac{\omega}{\beta} = \frac{c}{\sqrt{\varepsilon_r\mu_r}\,\sqrt{1-\left(\frac{f_c}{f}\right)^2}}`],
-    ["Group velocity",
-      "vg = c sqrt(1 - (fc/f)^2) / sqrt(er mur)",
-      String.raw`v_g = \frac{c}{\sqrt{\varepsilon_r\mu_r}}\sqrt{1-\left(\frac{f_c}{f}\right)^2}`],
-    ["Velocity check",
-      "vp x vg = c^2 / (er mur)",
-      String.raw`v_p\,v_g = \frac{c^2}{\varepsilon_r\mu_r}`],
-    ["Intrinsic impedance",
-      "eta = eta0 sqrt(mur / er)",
-      String.raw`\eta = \eta_0\sqrt{\frac{\mu_r}{\varepsilon_r}}`],
-    ["Wave impedance, TE",
-      "Z_TE = eta / sqrt(1 - (fc/f)^2)",
-      String.raw`Z_{TE} = \frac{\eta}{\sqrt{1-\left(\frac{f_c}{f}\right)^2}}`],
-    ["Wave impedance, TM",
-      "Z_TM = eta * sqrt(1 - (fc/f)^2)",
-      String.raw`Z_{TM} = \eta\sqrt{1-\left(\frac{f_c}{f}\right)^2}`],
+    ["1. Cutoff frequency",
+      "fc(m,n) = 1/(2*sqrt(mu*eps))*sqrt((m/a)^2 + (n/b)^2). For air: fc(m,n) = (c/2)*sqrt((m/a)^2 + (n/b)^2)",
+      String.raw`f_c(m,n) = \frac{1}{2\sqrt{\mu\varepsilon}}\sqrt{\left(\frac{m}{a}\right)^2+\left(\frac{n}{b}\right)^2} = \frac{c}{2\sqrt{\varepsilon_r\mu_r}}\sqrt{\left(\frac{m}{a}\right)^2+\left(\frac{n}{b}\right)^2}`],
+    ["2. Phase constant",
+      "beta = (2*pi*f/v) * sqrt(1 - (fc/f)^2) [rad/m]",
+      String.raw`\beta = \frac{2\pi f}{v}\sqrt{1-\left(\frac{f_c}{f}\right)^2} = \frac{\omega}{v}\sqrt{1-\left(\frac{f_c}{f}\right)^2}\quad [\text{rad/m}]`],
+    ["3. Phase velocity",
+      "Vp = omega / beta = v / sqrt(1 - (fc/f)^2) [m/s]",
+      String.raw`V_p = \frac{\omega}{\beta} = \frac{v}{\sqrt{1-\left(\frac{f_c}{f}\right)^2}}\quad [\text{m/s}]`],
+    ["4. Group velocity",
+      "Vg = v * sqrt(1 - (fc/f)^2) [m/s]",
+      String.raw`V_g = v\sqrt{1-\left(\frac{f_c}{f}\right)^2}\quad [\text{m/s}]`],
+    ["5. TE wave impedance",
+      "Z_TE = (omega*mu)/beta = eta / sqrt(1 - (fc/f)^2) [ohm]",
+      String.raw`Z_{TE} = \frac{\omega\mu}{\beta} = \frac{\eta}{\sqrt{1-\left(\frac{f_c}{f}\right)^2}}\quad [\Omega]`],
+    ["6. TM wave impedance",
+      "Z_TM = beta / (omega*eps) = eta * sqrt(1 - (fc/f)^2) [ohm]",
+      String.raw`Z_{TM} = \frac{\beta}{\omega\varepsilon} = \eta\sqrt{1-\left(\frac{f_c}{f}\right)^2}\quad [\Omega]`],
+    ["Velocity product identity",
+      "Vp * Vg = v^2 (for air: Vp * Vg = c^2)",
+      String.raw`V_p \times V_g = v^2 = \frac{c^2}{\varepsilon_r\mu_r}`],
+    ["Dual impedance identity",
+      "Z_TE * Z_TM = eta^2",
+      String.raw`Z_{TE} \times Z_{TM} = \eta^2 = \frac{\mu}{\varepsilon}`],
+    ["Medium parameters",
+      "omega = 2*pi*f, eta = sqrt(mu/eps), for air: c = 3e8 m/s, eta = 377 ohm",
+      String.raw`\omega = 2\pi f,\quad \eta = \sqrt{\frac{\mu}{\varepsilon}} \approx 377\,\Omega\ \text{(air)},\quad c \approx 3\times 10^8\ \text{m/s}`],
     ["Attenuation, conductor",
       "alpha_c = Rs / (b eta r) * (1 + (2b/a)(fc/f)^2), Rs = sqrt(pi f mu0 / sigma), r = sqrt(1 - (fc/f)^2)",
       String.raw`\alpha_c = \frac{R_s}{b\,\eta\,\sqrt{1-\left(\frac{f_c}{f}\right)^2}}\left(1+\frac{2b}{a}\left(\frac{f_c}{f}\right)^2\right),\quad R_s=\sqrt{\frac{\pi f\mu_0}{\sigma}}`],
@@ -209,16 +212,35 @@ const WG = (() => {
   // ------------------------------------------------------------ C: propagation
   function propagation(md, fGHz, er = 1, mur = 1) {
     const f = fGHz * 1e9, fc = md.fc * 1e9;
-    if (f <= fc) return { mode: md, status: "Evanescent" };
+    // Exactly at cutoff: f == fc (within 1 Hz floating point tolerance)
+    if (Math.abs(f - fc) < 1.0) {
+      return {
+        mode: md,
+        status: "At Cutoff",
+        beta: 0,
+        vp: Infinity,
+        vg: 0,
+        zte: Infinity,
+        ztm: 0,
+      };
+    }
+    // Below cutoff: evanescent mode (no real propagating parameters)
+    if (f < fc) return { mode: md, status: "Evanescent" };
+    // Above cutoff: propagating mode
     const nref = Math.sqrt(er * mur);
     const r = Math.sqrt(1 - (fc / f) ** 2);
     const w = 2 * Math.PI * f;
-    const beta = w * nref / C * r;
+    const v = C / nref;
+    const beta = (w / v) * r;
     const eta = ETA0 * Math.sqrt(mur / er);
     return {
-      mode: md, status: "Propagating", beta,
-      vp: w / beta, vg: C * r / nref,
-      zte: eta / r, ztm: eta * r,
+      mode: md,
+      status: "Propagating",
+      beta,
+      vp: w / beta,
+      vg: v * r,
+      zte: eta / r,
+      ztm: eta * r,
     };
   }
 

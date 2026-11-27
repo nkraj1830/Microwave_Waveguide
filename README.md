@@ -147,60 +147,244 @@ The application uses **Merge Sort** to arrange modes in ascending order of cutof
 
 Merge Sort is suitable because it provides consistent O(n log n) performance, even for larger mode datasets.
 
-## 📐 Important Mathematical Concepts
+## 📐 Important Mathematical Concepts & Propagation Characteristics
 
-### Cutoff Frequency
+This section presents the core electromagnetic propagation equations for rectangular waveguides, their physical meanings, SI units, worked calculations, and governing conditions.
 
-For a rectangular waveguide:
+---
 
-\[
-f_{c(mn)}=\frac{1}{2\sqrt{\mu\epsilon}}
-\sqrt{\left(\frac{m}{a}\right)^2+
-\left(\frac{n}{b}\right)^2}
-\]
+### 1. Cutoff Frequency ($f_c$)
 
-Where:
-- a = Broad dimension of the waveguide
-- b = Narrow dimension of the waveguide
-- m, n = Mode indices
-- μ = Permeability of the medium
-- ε = Permittivity of the medium
+The cutoff frequency $f_c$ is the minimum operating frequency below which electromagnetic waves cannot propagate along the waveguide and instead decay exponentially.
 
-### Phase Constant
+**General Medium:**
+$$
+f_c(m,n) = \frac{1}{2\sqrt{\mu\varepsilon}} \sqrt{\left(\frac{m}{a}\right)^2 + \left(\frac{n}{b}\right)^2} = \frac{c}{2\sqrt{\varepsilon_r\mu_r}}\sqrt{\left(\frac{m}{a}\right)^2 + \left(\frac{n}{b}\right)^2}
+$$
 
-\[
-\beta = \frac{2\pi f}{v}
-\sqrt{1-\left(\frac{f_c}{f}\right)^2}
-\]
+**For an Air-Filled Waveguide ($\varepsilon_r = 1, \mu_r = 1$):**
+$$
+f_c(m,n) = \frac{c}{2} \sqrt{\left(\frac{m}{a}\right)^2 + \left(\frac{n}{b}\right)^2}
+$$
 
-Where v is the wave velocity in the medium.
+**Meaning of Variables & SI Units:**
+- $f_c(m,n)$: Cutoff frequency for mode $(m,n)$ [$\text{Hz}$ or $\text{GHz}$]
+- $m, n$: Mode indices denoting the number of half-wavelength field variations along broad dimension $a$ and narrow dimension $b$ [dimensionless integers]
+- $a$: Broad internal dimension of the waveguide [$\text{m}$]
+- $b$: Narrow internal dimension of the waveguide [$\text{m}$]
+- $\mu$: Permeability of the dielectric filling medium ($\mu = \mu_0 \mu_r$) [$\text{H/m}$]
+- $\varepsilon$: Permittivity of the dielectric filling medium ($\varepsilon = \varepsilon_0 \varepsilon_r$) [$\text{F/m}$]
+- $c$: Speed of light in vacuum ($\approx 3 \times 10^8\ \text{m/s}$) [$\text{m/s}$]
 
-### Phase Velocity
+**Explanation:**
+A hollow conducting pipe acts as a high-pass filter. For a standard rectangular waveguide with $a > b$, the $\text{TE}_{10}$ mode has $m=1, n=0$, producing the lowest cutoff frequency $f_c = c / (2a)$. This mode is termed the **dominant mode** and offers the widest single-mode bandwidth.
 
-\[
-V_p=\frac{\omega}{\beta}
-\]
+**Example Calculation (WR-90 standard waveguide in air):**
+- Given: $a = 22.86\text{ mm} = 0.02286\text{ m}$, $b = 10.16\text{ mm} = 0.01016\text{ m}$, $c = 3 \times 10^8\text{ m/s}$, mode $\text{TE}_{10}$ ($m=1, n=0$):
+$$
+f_c(1,0) = \frac{3 \times 10^8}{2} \sqrt{\left(\frac{1}{0.02286}\right)^2 + 0} = \frac{3 \times 10^8}{2 \times 0.02286} \approx 6.562 \times 10^9\text{ Hz} = 6.562\text{ GHz}
+$$
 
-### Group Velocity
+---
 
-\[
-V_g=v\sqrt{1-\left(\frac{f_c}{f}\right)^2}
-\]
+### 2. Phase Constant ($\beta$)
 
-### TE and TM Wave Impedance
+The phase constant $\beta$ quantifies the rate of phase shift per unit length along the longitudinal axis of propagation ($z$).
 
-\[
-Z_{TE}=\frac{\omega\mu}{\beta}
-\]
+$$
+\beta = \frac{2\pi f}{v} \sqrt{1 - \left(\frac{f_c}{f}\right)^2} = \frac{\omega}{v} \sqrt{1 - \left(\frac{f_c}{f}\right)^2}
+$$
 
-\[
-Z_{TM}=\frac{\beta}{\omega\epsilon}
-\]
+**Unit:** $\text{rad/m}$
 
-**Propagation condition:**
-- If f > fc: Mode propagates.
-- If f = fc: Mode is at cutoff.
-- If f < fc: Mode is evanescent.
+**Meaning of Variables & SI Units:**
+- $\beta$: Phase constant [$\text{rad/m}$]
+- $f$: Operating frequency [$\text{Hz}$]
+- $f_c$: Cutoff frequency of the operating mode [$\text{Hz}$]
+- $v$: Unbounded wave velocity in the filling medium ($v = 1/\sqrt{\mu\varepsilon} = c/\sqrt{\varepsilon_r\mu_r}$) [$\text{m/s}$]
+- $\omega$: Angular frequency ($\omega = 2\pi f$) [$\text{rad/s}$]
+
+**Explanation:**
+When the operating frequency is above cutoff ($f > f_c$), the term under the square root is positive, yielding a real phase constant $\beta > 0$ that allows unattenuated guided wave propagation. When $f < f_c$, the square root becomes imaginary, indicating spatial attenuation without active real power flow.
+
+**Example Calculation (WR-90 at $f = 10\text{ GHz}$ in air):**
+- Given: $f = 10\text{ GHz}$, $f_c = 6.562\text{ GHz}$, $v = c = 3 \times 10^8\text{ m/s}$:
+$$
+\sqrt{1 - \left(\frac{6.562}{10}\right)^2} = \sqrt{1 - 0.4306} = \sqrt{0.5694} \approx 0.7546
+$$
+$$
+\beta = \frac{2\pi \times 10 \times 10^9}{3 \times 10^8} \times 0.7546 = 209.44 \times 0.7546 \approx 158.04\text{ rad/m}
+$$
+
+---
+
+### 3. Phase Velocity ($V_p$)
+
+Phase velocity is the velocity with which surfaces of constant phase (wavefronts) advance through the waveguide.
+
+$$
+V_p = \frac{\omega}{\beta}
+$$
+
+**Equivalent Formula:**
+$$
+V_p = \frac{v}{\sqrt{1 - \left(\frac{f_c}{f}\right)^2}}
+$$
+
+**Unit:** $\text{m/s}$
+
+**Meaning of Variables & SI Units:**
+- $V_p$: Phase velocity in the waveguide [$\text{m/s}$]
+- $\omega$: Angular frequency ($2\pi f$) [$\text{rad/s}$]
+- $\beta$: Phase constant [$\text{rad/m}$]
+- $v$: Unbounded medium wave velocity ($c/\sqrt{\varepsilon_r\mu_r}$) [$\text{m/s}$]
+
+**Explanation:**
+Because the guided wave is formed by the oblique reflection and interference of plane waves bouncing between the top, bottom, and side walls, the apparent intersection point of wavefronts travels faster than the speed of light in the dielectric ($V_p > v$). This does not violate special relativity because pure phase carries no energy or information.
+
+**Example Calculation (WR-90 at $f = 10\text{ GHz}$ in air):**
+- Using $v = c = 3 \times 10^8\text{ m/s}$ and $\sqrt{1 - (f_c/f)^2} \approx 0.7546$:
+$$
+V_p = \frac{3 \times 10^8}{0.7546} \approx 3.976 \times 10^8\text{ m/s} \quad (> c)
+$$
+- Consistency check using $V_p = \omega / \beta$:
+$$
+V_p = \frac{2\pi \times 10^{10}}{158.04} \approx 3.976 \times 10^8\text{ m/s}
+$$
+
+---
+
+### 4. Group Velocity ($V_g$)
+
+Group velocity is the speed at which the envelope of a modulated signal, packet, or electromagnetic energy propagates down the waveguide.
+
+$$
+V_g = v\sqrt{1 - \left(\frac{f_c}{f}\right)^2}
+$$
+
+**Unit:** $\text{m/s}$
+
+**Meaning of Variables & SI Units:**
+- $V_g$: Group velocity [$\text{m/s}$]
+- $v$: Unbounded medium wave velocity [$\text{m/s}$]
+- $f, f_c$: Operating and cutoff frequencies [$\text{Hz}$]
+
+**Explanation:**
+The physical energy of the wave bounces across the guide at an angle, so its forward projection along the longitudinal axis is slower than in unbounded space ($V_g < v$). As the operating frequency approaches cutoff ($f \to f_c$), the energy bounces purely across the cross section with no forward advance, and $V_g \to 0$.
+
+**Example Calculation (WR-90 at $f = 10\text{ GHz}$ in air):**
+- With $v = c = 3 \times 10^8\text{ m/s}$ and $\sqrt{1 - (f_c/f)^2} \approx 0.7546$:
+$$
+V_g = 3 \times 10^8 \times 0.7546 \approx 2.264 \times 10^8\text{ m/s} \quad (< c)
+$$
+- Velocity Product Verification:
+$$
+V_p \times V_g = (3.976 \times 10^8) \times (2.264 \times 10^8) \approx 9.00 \times 10^{16}\text{ m}^2/\text{s}^2 = c^2
+$$
+
+---
+
+### 5. TE Wave Impedance ($Z_{TE}$)
+
+Wave impedance for Transverse Electric ($\text{TE}$) modes is the ratio of the transverse electric field component to the transverse magnetic field component.
+
+$$
+Z_{TE} = \frac{\omega\mu}{\beta}
+$$
+
+**Equivalent Formula:**
+$$
+Z_{TE} = \frac{\eta}{\sqrt{1 - \left(\frac{f_c}{f}\right)^2}}
+$$
+
+**Unit:** $\Omega$
+
+**Meaning of Variables & SI Units:**
+- $Z_{TE}$: TE mode wave impedance [$\Omega$]
+- $\eta$: Medium intrinsic impedance ($\eta = \sqrt{\mu/\varepsilon}$; for air $\eta \approx 377\ \Omega$) [$\Omega$]
+- $\mu$: Medium permeability [$\text{H/m}$]
+- $\beta$: Phase constant [$\text{rad/m}$]
+- $\omega$: Angular frequency [$\text{rad/s}$]
+
+**Explanation:**
+In $\text{TE}$ modes, the electric field is purely transverse ($E_z = 0$) while a longitudinal magnetic field ($H_z \neq 0$) exists. The presence of $H_z$ diminishes the transverse magnetic field, causing $Z_{TE} = E_t / H_t$ to always exceed the intrinsic medium impedance ($Z_{TE} > \eta$). As the frequency drops toward cutoff, $Z_{TE}$ diverges to infinity ($Z_{TE} \to \infty$).
+
+**Example Calculation (WR-90 at $f = 10\text{ GHz}$ in air):**
+- For air with $\eta \approx 377\ \Omega$ and $\sqrt{1 - (f_c/f)^2} \approx 0.7546$:
+$$
+Z_{TE} = \frac{377}{0.7546} \approx 499.6\ \Omega \quad (> 377\ \Omega)
+$$
+- Consistency check using $\omega\mu_0 / \beta$:
+$$
+Z_{TE} = \frac{2\pi \times 10^{10} \times (4\pi \times 10^{-7})}{158.04} = \frac{78956.8}{158.04} \approx 499.6\ \Omega
+$$
+
+---
+
+### 6. TM Wave Impedance ($Z_{TM}$)
+
+Wave impedance for Transverse Magnetic ($\text{TM}$) modes is the ratio of the transverse electric field component to the transverse magnetic field component.
+
+$$
+Z_{TM} = \frac{\beta}{\omega\varepsilon}
+$$
+
+**Equivalent Formula:**
+$$
+Z_{TM} = \eta\sqrt{1 - \left(\frac{f_c}{f}\right)^2}
+$$
+
+**Unit:** $\Omega$
+
+**Meaning of Variables & SI Units:**
+- $Z_{TM}$: TM mode wave impedance [$\Omega$]
+- $\eta$: Medium intrinsic impedance ($\sqrt{\mu/\varepsilon}$) [$\Omega$]
+- $\varepsilon$: Medium permittivity [$\text{F/m}$]
+- $\beta$: Phase constant [$\text{rad/m}$]
+- $\omega$: Angular frequency [$\text{rad/s}$]
+
+**Explanation:**
+In $\text{TM}$ modes, the magnetic field is purely transverse ($H_z = 0$) while a longitudinal electric field ($E_z \neq 0$) exists. The longitudinal electric field reduces the transverse electric field relative to the magnetic field, resulting in $Z_{TM} < \eta$. As frequency approaches cutoff, $Z_{TM}$ drops to zero ($Z_{TM} \to 0$).
+
+**Example Calculation (WR-90 at $f = 10\text{ GHz}$ in air):**
+- For a propagating mode with $\sqrt{1 - (f_c/f)^2} \approx 0.7546$:
+$$
+Z_{TM} = 377 \times 0.7546 \approx 284.5\ \Omega \quad (< 377\ \Omega)
+$$
+- Dual Impedance Product Check:
+$$
+Z_{TE} \times Z_{TM} = 499.6 \times 284.5 \approx 142136 \approx 377^2 = \eta^2
+$$
+
+---
+
+### ⚙️ Important Physical Conditions
+
+Propagation behavior in a waveguide depends strictly on the relationship between operating frequency $f$ and mode cutoff frequency $f_c$:
+
+| Condition | Operating Status | Physical Behavior | Mathematical Handling |
+|:---:|:---:|---|---|
+| **$f > f_c$** | **Propagating** | Wave propagates unattenuated along $z$; real active time-averaged power is transported. | $\beta > 0$ is real; real $V_p > v$, $V_g < v$, real $Z_{TE} > \eta$, and real $Z_{TM} < \eta$ are computed and displayed. |
+| **$f = f_c$** | **At Cutoff** | Standing wave across the guide cross-section; no longitudinal energy transport ($V_g = 0$, $\beta = 0$). | Division by zero is protected: $V_p \to \infty$, $Z_{TE} \to \infty$, and $Z_{TM} = 0$. |
+| **$f < f_c$** | **Evanescent** | Fields decay exponentially along $z$ ($\sim e^{-\alpha z}$); no active power transmission. | $\beta$ is purely imaginary. Invalid real propagation numbers are suppressed and displayed cleanly as `–`. |
+
+---
+
+### 🔍 Mathematical Verification & Identities
+
+The application validates every calculated parameter against foundational electromagnetic identities:
+
+1. **Phase Velocity Definition:**
+   $$V_p = \frac{\omega}{\beta}$$
+2. **Velocity Product Identity:**
+   $$V_p \times V_g = v^2 = \frac{c^2}{\varepsilon_r \mu_r}$$
+   *(For an air-filled waveguide: $V_p \times V_g = c^2$)*
+3. **TE Impedance Definition:**
+   $$Z_{TE} = \frac{\omega\mu}{\beta}$$
+4. **TM Impedance Definition:**
+   $$Z_{TM} = \frac{\beta}{\omega\varepsilon}$$
+5. **Dual Wave Impedance Geometric Mean:**
+   $$Z_{TE} \times Z_{TM} = \eta^2 = \frac{\mu}{\varepsilon}$$
 
 ## 📂 Project Structure
 
