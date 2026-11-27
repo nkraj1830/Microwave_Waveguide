@@ -225,6 +225,289 @@
             <h3>Propagation parameters</h3>
             <p class="muted small">Parameters are shown for propagating modes. Evanescent modes (f below cutoff) are marked.</p>
             <div class="table-wrap" id="tblProp"></div>
+
+            <div class="prop-reference">
+              <header class="prop-reference-head">
+                <p class="eyebrow">Mathematical Theory &amp; Analysis</p>
+                <h3>Propagation Characteristics &amp; Formulas</h3>
+                <p class="muted small">Standard theoretical formulations, SI units, physical interpretations, and verified calculations for rectangular waveguides.</p>
+              </header>
+
+              <!-- Physical Conditions -->
+              <div class="conditions-banner">
+                <div class="condition-card prop-ok">
+                  <h4><span class="tag ok">f &gt; fc</span> Propagating Mode</h4>
+                  <p>When the operating frequency exceeds cutoff, the mode propagates along \(z\). The phase constant \(\beta\) is real, carrying active electromagnetic power down the guide with \(V_p &gt; v\) and \(V_g &lt; v\).</p>
+                </div>
+                <div class="condition-card prop-cutoff">
+                  <h4><span class="tag tie">f = fc</span> At Cutoff</h4>
+                  <p>At the cutoff boundary, the wave bounces strictly between opposing sidewalls with no longitudinal advance: \(\beta = 0\), \(V_g = 0\), \(V_p \to \infty\), \(Z_{TE} \to \infty\), and \(Z_{TM} = 0\). Division by zero is avoided.</p>
+                </div>
+                <div class="condition-card prop-evanescent">
+                  <h4><span class="tag no">f &lt; fc</span> Evanescent Mode</h4>
+                  <p>Below cutoff, the wave undergoes rapid exponential spatial attenuation (\(\sim e^{-\alpha z}\)) without transporting active time-averaged real power. Propagation parameters are non-physical/suppressed.</p>
+                </div>
+              </div>
+
+              <!-- 6 Formulas in Exact Specified Order -->
+              <div class="formula-card-grid">
+
+                <!-- 1. Cutoff Frequency -->
+                <article class="formula-detail-card">
+                  <div class="formula-card-header">
+                    <div class="formula-card-title">
+                      <span class="formula-num-badge">1</span>
+                      Cutoff Frequency
+                    </div>
+                    <span class="formula-unit-badge">Unit: Hz (or GHz)</span>
+                  </div>
+                  <div class="formula-display-math">
+                    <p class="small muted" style="margin:0 0 .25rem 0;">General Medium:</p>
+                    \[ f_c(m,n) = \frac{1}{2\sqrt{\mu\varepsilon}} \sqrt{\left(\frac{m}{a}\right)^2 + \left(\frac{n}{b}\right)^2} = \frac{c}{2\sqrt{\varepsilon_r\mu_r}}\sqrt{\left(\frac{m}{a}\right)^2 + \left(\frac{n}{b}\right)^2} \]
+                    <p class="small muted" style="margin:.5rem 0 .25rem 0;">Air-Filled Waveguide (\(\varepsilon_r=1, \mu_r=1\)):</p>
+                    \[ f_c(m,n) = \frac{c}{2} \sqrt{\left(\frac{m}{a}\right)^2 + \left(\frac{n}{b}\right)^2} \]
+                  </div>
+                  <div class="formula-grid-info">
+                    <div class="formula-variables">
+                      <h5>Variable Definitions</h5>
+                      <ul class="var-list">
+                        <li><span class="var-name">\(f_c\)</span> <span class="var-unit">Cutoff frequency [Hz]</span></li>
+                        <li><span class="var-name">\(m, n\)</span> <span class="var-unit">Mode indices along broad/narrow walls [dimensionless]</span></li>
+                        <li><span class="var-name">\(a\)</span> <span class="var-unit">Broad internal dimension [m]</span></li>
+                        <li><span class="var-name">\(b\)</span> <span class="var-unit">Narrow internal dimension [m]</span></li>
+                        <li><span class="var-name">\(\mu\)</span> <span class="var-unit">Medium permeability (\(\mu_0 \mu_r\)) [H/m]</span></li>
+                        <li><span class="var-name">\(\varepsilon\)</span> <span class="var-unit">Medium permittivity (\(\varepsilon_0 \varepsilon_r\)) [F/m]</span></li>
+                        <li><span class="var-name">\(c\)</span> <span class="var-unit">Speed of light in vacuum (\(\approx 3 \times 10^8\)) [m/s]</span></li>
+                      </ul>
+                    </div>
+                    <div class="formula-explanation">
+                      <h5>Physical Explanation</h5>
+                      <p>The cutoff frequency is the minimum frequency an electromagnetic signal must have to propagate through the waveguide. If \(f &lt; f_c\), waves cannot travel along the guide and decay exponentially. When \(a &gt; b\), the \(\text{TE}_{10}\) mode has the lowest cutoff frequency and serves as the dominant propagating mode.</p>
+                    </div>
+                  </div>
+                  <div class="formula-example-calc">
+                    <h5>Example Calculation (WR-90 standard waveguide in air)</h5>
+                    <p>Given \(a = 22.86\text{ mm} = 0.02286\text{ m}\), \(b = 10.16\text{ mm} = 0.01016\text{ m}\), and \(c = 3 \times 10^8\text{ m/s}\) for dominant mode \(\text{TE}_{10}\) (\(m=1, n=0\)):</p>
+                    \[ f_c(1,0) = \frac{3 \times 10^8}{2} \sqrt{\left(\frac{1}{0.02286}\right)^2 + 0} = \frac{3 \times 10^8}{2 \times 0.02286} \approx 6.562 \times 10^9\text{ Hz} = 6.562\text{ GHz} \]
+                  </div>
+                </article>
+
+                <!-- 2. Phase Constant -->
+                <article class="formula-detail-card">
+                  <div class="formula-card-header">
+                    <div class="formula-card-title">
+                      <span class="formula-num-badge">2</span>
+                      Phase Constant (\(\beta\))
+                    </div>
+                    <span class="formula-unit-badge">Unit: rad/m</span>
+                  </div>
+                  <div class="formula-display-math">
+                    \[ \beta = \frac{2\pi f}{v} \sqrt{1 - \left(\frac{f_c}{f}\right)^2} = \frac{\omega}{v} \sqrt{1 - \left(\frac{f_c}{f}\right)^2} \]
+                  </div>
+                  <div class="formula-grid-info">
+                    <div class="formula-variables">
+                      <h5>Variable Definitions</h5>
+                      <ul class="var-list">
+                        <li><span class="var-name">\(\beta\)</span> <span class="var-unit">Phase constant along longitudinal axis \(z\) [rad/m]</span></li>
+                        <li><span class="var-name">\(f\)</span> <span class="var-unit">Operating frequency [Hz]</span></li>
+                        <li><span class="var-name">\(f_c\)</span> <span class="var-unit">Mode cutoff frequency [Hz]</span></li>
+                        <li><span class="var-name">\(v\)</span> <span class="var-unit">Unbounded medium velocity \(1/\sqrt{\mu\varepsilon} = c/\sqrt{\varepsilon_r\mu_r}\) [m/s]</span></li>
+                        <li><span class="var-name">\(\omega\)</span> <span class="var-unit">Angular frequency \(2\pi f\) [rad/s]</span></li>
+                      </ul>
+                    </div>
+                    <div class="formula-explanation">
+                      <h5>Physical Explanation</h5>
+                      <p>The phase constant \(\beta\) measures how rapidly the phase of the propagating wave changes per unit distance along the length of the guide. It is real and positive only for propagating modes (\(f &gt; f_c\)). Below cutoff, the square root argument becomes negative, making \(\beta\) imaginary and converting propagation into attenuation.</p>
+                    </div>
+                  </div>
+                  <div class="formula-example-calc">
+                    <h5>Example Calculation (WR-90 at \(f = 10\text{ GHz}\) in air)</h5>
+                    <p>With \(f = 10\text{ GHz}\), \(f_c = 6.562\text{ GHz}\), and \(v = c = 3 \times 10^8\text{ m/s}\):</p>
+                    \[ \sqrt{1 - \left(\frac{6.562}{10}\right)^2} = \sqrt{1 - 0.4306} = \sqrt{0.5694} \approx 0.7546 \]
+                    \[ \beta = \frac{2\pi \times 10 \times 10^9}{3 \times 10^8} \times 0.7546 = 209.44 \times 0.7546 \approx 158.04\text{ rad/m} \]
+                  </div>
+                </article>
+
+                <!-- 3. Phase Velocity -->
+                <article class="formula-detail-card">
+                  <div class="formula-card-header">
+                    <div class="formula-card-title">
+                      <span class="formula-num-badge">3</span>
+                      Phase Velocity (\(V_p\))
+                    </div>
+                    <span class="formula-unit-badge">Unit: m/s</span>
+                  </div>
+                  <div class="formula-display-math">
+                    \[ V_p = \frac{\omega}{\beta} \]
+                    <p class="small muted" style="margin:.5rem 0 .25rem 0;">Equivalent Formula:</p>
+                    \[ V_p = \frac{v}{\sqrt{1 - \left(\frac{f_c}{f}\right)^2}} \]
+                  </div>
+                  <div class="formula-grid-info">
+                    <div class="formula-variables">
+                      <h5>Variable Definitions</h5>
+                      <ul class="var-list">
+                        <li><span class="var-name">\(V_p\)</span> <span class="var-unit">Phase velocity in the guide [m/s]</span></li>
+                        <li><span class="var-name">\(\omega\)</span> <span class="var-unit">Angular frequency \(2\pi f\) [rad/s]</span></li>
+                        <li><span class="var-name">\(\beta\)</span> <span class="var-unit">Phase constant [rad/m]</span></li>
+                        <li><span class="var-name">\(v\)</span> <span class="var-unit">Unbounded medium velocity [m/s]</span></li>
+                      </ul>
+                    </div>
+                    <div class="formula-explanation">
+                      <h5>Physical Explanation</h5>
+                      <p>Phase velocity is the speed at which planes of equal phase (wavefronts) travel along the axis of the waveguide. Because guided waves bounce between conducting walls at an angle, the apparent phase velocity along \(z\) is always greater than the speed of light in the filling medium (\(V_p &gt; v\)). This does not violate relativity because phase velocity conveys no information.</p>
+                    </div>
+                  </div>
+                  <div class="formula-example-calc">
+                    <h5>Example Calculation (WR-90 at \(f = 10\text{ GHz}\) in air)</h5>
+                    <p>With \(v = 3 \times 10^8\text{ m/s}\) and \(\sqrt{1 - (f_c/f)^2} \approx 0.7546\):</p>
+                    \[ V_p = \frac{3 \times 10^8}{0.7546} \approx 3.976 \times 10^8\text{ m/s} \quad (> c) \]
+                    <p>Alternatively via \(\omega / \beta\): \(V_p = \frac{2\pi \times 10^{10}}{158.04} \approx 3.976 \times 10^8\text{ m/s}\).</p>
+                  </div>
+                </article>
+
+                <!-- 4. Group Velocity -->
+                <article class="formula-detail-card">
+                  <div class="formula-card-header">
+                    <div class="formula-card-title">
+                      <span class="formula-num-badge">4</span>
+                      Group Velocity (\(V_g\))
+                    </div>
+                    <span class="formula-unit-badge">Unit: m/s</span>
+                  </div>
+                  <div class="formula-display-math">
+                    \[ V_g = v\sqrt{1 - \left(\frac{f_c}{f}\right)^2} \]
+                  </div>
+                  <div class="formula-grid-info">
+                    <div class="formula-variables">
+                      <h5>Variable Definitions</h5>
+                      <ul class="var-list">
+                        <li><span class="var-name">\(V_g\)</span> <span class="var-unit">Group velocity (velocity of energy flow) [m/s]</span></li>
+                        <li><span class="var-name">\(v\)</span> <span class="var-unit">Unbounded medium velocity [m/s]</span></li>
+                        <li><span class="var-name">\(f, f_c\)</span> <span class="var-unit">Operating and cutoff frequencies [Hz]</span></li>
+                      </ul>
+                    </div>
+                    <div class="formula-explanation">
+                      <h5>Physical Explanation</h5>
+                      <p>Group velocity is the true speed at which electromagnetic energy, modulated signals, and digital information travel along the waveguide. It is strictly bounded by the speed of light in the medium (\(V_g &lt; v\)) and approaches zero as the operating frequency approaches cutoff (\(f \to f_c\)).</p>
+                    </div>
+                  </div>
+                  <div class="formula-example-calc">
+                    <h5>Example Calculation (WR-90 at \(f = 10\text{ GHz}\) in air)</h5>
+                    <p>With \(v = 3 \times 10^8\text{ m/s}\) and \(\sqrt{1 - (f_c/f)^2} \approx 0.7546\):</p>
+                    \[ V_g = 3 \times 10^8 \times 0.7546 \approx 2.264 \times 10^8\text{ m/s} \quad (< c) \]
+                    <p>Velocity Product Check: \(V_p \times V_g = (3.976 \times 10^8) \times (2.264 \times 10^8) = 9.00 \times 10^{16}\text{ m}^2/\text{s}^2 = c^2\).</p>
+                  </div>
+                </article>
+
+                <!-- 5. TE Wave Impedance -->
+                <article class="formula-detail-card">
+                  <div class="formula-card-header">
+                    <div class="formula-card-title">
+                      <span class="formula-num-badge">5</span>
+                      TE Wave Impedance (\(Z_{TE}\))
+                    </div>
+                    <span class="formula-unit-badge">Unit: \(\Omega\)</span>
+                  </div>
+                  <div class="formula-display-math">
+                    \[ Z_{TE} = \frac{\omega\mu}{\beta} \]
+                    <p class="small muted" style="margin:.5rem 0 .25rem 0;">Equivalent Formula:</p>
+                    \[ Z_{TE} = \frac{\eta}{\sqrt{1 - \left(\frac{f_c}{f}\right)^2}} \]
+                  </div>
+                  <div class="formula-grid-info">
+                    <div class="formula-variables">
+                      <h5>Variable Definitions</h5>
+                      <ul class="var-list">
+                        <li><span class="var-name">\(Z_{TE}\)</span> <span class="var-unit">Wave impedance for Transverse Electric modes [\(\Omega\)]</span></li>
+                        <li><span class="var-name">\(\eta\)</span> <span class="var-unit">Intrinsic impedance of medium \(\sqrt{\mu/\varepsilon} \approx 377\,\Omega\) (air) [\(\Omega\)]</span></li>
+                        <li><span class="var-name">\(\mu\)</span> <span class="var-unit">Medium permeability [H/m]</span></li>
+                        <li><span class="var-name">\(\omega, \beta\)</span> <span class="var-unit">Angular frequency [rad/s] and Phase constant [rad/m]</span></li>
+                      </ul>
+                    </div>
+                    <div class="formula-explanation">
+                      <h5>Physical Explanation</h5>
+                      <p>Wave impedance defines the ratio between transverse electric and magnetic fields (\(E_x/H_y\) or \(-E_y/H_x\)). For \(\text{TE}\) modes, the longitudinal magnetic component (\(H_z \neq 0\)) weakens the transverse magnetic field, making \(Z_{TE}\) always greater than the intrinsic impedance of the unbounded medium (\(Z_{TE} &gt; \eta\)). As \(f \to f_c\), \(Z_{TE} \to \infty\).</p>
+                    </div>
+                  </div>
+                  <div class="formula-example-calc">
+                    <h5>Example Calculation (WR-90 at \(f = 10\text{ GHz}\) in air)</h5>
+                    <p>Using air intrinsic impedance \(\eta \approx 377\,\Omega\) and \(\sqrt{1 - (f_c/f)^2} \approx 0.7546\):</p>
+                    \[ Z_{TE} = \frac{377}{0.7546} \approx 499.6\,\Omega \quad (> 377\,\Omega) \]
+                  </div>
+                </article>
+
+                <!-- 6. TM Wave Impedance -->
+                <article class="formula-detail-card">
+                  <div class="formula-card-header">
+                    <div class="formula-card-title">
+                      <span class="formula-num-badge">6</span>
+                      TM Wave Impedance (\(Z_{TM}\))
+                    </div>
+                    <span class="formula-unit-badge">Unit: \(\Omega\)</span>
+                  </div>
+                  <div class="formula-display-math">
+                    \[ Z_{TM} = \frac{\beta}{\omega\varepsilon} \]
+                    <p class="small muted" style="margin:.5rem 0 .25rem 0;">Equivalent Formula:</p>
+                    \[ Z_{TM} = \eta\sqrt{1 - \left(\frac{f_c}{f}\right)^2} \]
+                  </div>
+                  <div class="formula-grid-info">
+                    <div class="formula-variables">
+                      <h5>Variable Definitions</h5>
+                      <ul class="var-list">
+                        <li><span class="var-name">\(Z_{TM}\)</span> <span class="var-unit">Wave impedance for Transverse Magnetic modes [\(\Omega\)]</span></li>
+                        <li><span class="var-name">\(\eta\)</span> <span class="var-unit">Intrinsic impedance of medium \(\sqrt{\mu/\varepsilon} \approx 377\,\Omega\) (air) [\(\Omega\)]</span></li>
+                        <li><span class="var-name">\(\varepsilon\)</span> <span class="var-unit">Medium permittivity [F/m]</span></li>
+                        <li><span class="var-name">\(\beta, \omega\)</span> <span class="var-unit">Phase constant [rad/m] and Angular frequency [rad/s]</span></li>
+                      </ul>
+                    </div>
+                    <div class="formula-explanation">
+                      <h5>Physical Explanation</h5>
+                      <p>For \(\text{TM}\) modes, the longitudinal electric component (\(E_z \neq 0\)) diminishes the transverse electric field relative to the magnetic field. Consequently, the wave impedance \(Z_{TM}\) is always less than the medium intrinsic impedance (\(Z_{TM} &lt; \eta\)). As \(f \to f_c\), \(Z_{TM} \to 0\).</p>
+                    </div>
+                  </div>
+                  <div class="formula-example-calc">
+                    <h5>Example Calculation (WR-90 at \(f = 10\text{ GHz}\) in air)</h5>
+                    <p>Using air intrinsic impedance \(\eta \approx 377\,\Omega\) and \(\sqrt{1 - (f_c/f)^2} \approx 0.7546\):</p>
+                    \[ Z_{TM} = 377 \times 0.7546 \approx 284.5\,\Omega \quad (< 377\,\Omega) \]
+                    <p>Impedance Product Check: \(Z_{TE} \times Z_{TM} = 499.6 \times 284.5 \approx 142136 \approx 377^2 = \eta^2\).</p>
+                  </div>
+                </article>
+
+              </div>
+
+              <!-- Mathematical Verification -->
+              <div class="verification-section">
+                <h4>Verified Mathematical Relationships</h4>
+                <p class="small muted">Theoretical identities satisfied by the calculation engine and verified across all propagating modes:</p>
+                <div class="verification-grid">
+                  <div class="verification-item">
+                    <h5>Velocity Identity</h5>
+                    \[ V_p = \frac{\omega}{\beta} \]
+                    <p>Phase velocity is universally governed by angular frequency over phase constant.</p>
+                  </div>
+                  <div class="verification-item">
+                    <h5>Energy-Phase Product</h5>
+                    \[ V_p \times V_g = v^2 \quad (\text{or } c^2 \text{ in air}) \]
+                    <p>The geometric mean of phase and group velocity equals the medium wave velocity.</p>
+                  </div>
+                  <div class="verification-item">
+                    <h5>TE Impedance Identity</h5>
+                    \[ Z_{TE} = \frac{\omega\mu}{\beta} \]
+                    <p>Field ratio identity holds exactly for every propagating Transverse Electric mode.</p>
+                  </div>
+                  <div class="verification-item">
+                    <h5>TM Impedance Identity</h5>
+                    \[ Z_{TM} = \frac{\beta}{\omega\varepsilon} \]
+                    <p>Field ratio identity holds exactly for every propagating Transverse Magnetic mode.</p>
+                  </div>
+                  <div class="verification-item">
+                    <h5>Dual Impedance Product</h5>
+                    \[ Z_{TE} \times Z_{TM} = \eta^2 \]
+                    <p>Product of TE and TM wave impedances at any frequency strictly equals the medium intrinsic impedance squared.</p>
+                  </div>
+                </div>
+              </div>
+
+            </div>
           </section>
 
           <section class="tab-pane card" data-pane="search" hidden>

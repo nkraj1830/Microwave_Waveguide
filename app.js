@@ -15,7 +15,13 @@
   };
   const GUIDE_LIST = [...Object.keys(WG.STANDARD), "Custom"];
   const MATH_OPTS = {
-    delimiters: [{ left: "\\[", right: "\\]", display: true }, { left: "\\(", right: "\\)", display: false }],
+    delimiters: [
+      { left: "$$", right: "$$", display: true },
+      { left: "\\[", right: "\\]", display: true },
+      { left: "$", right: "$", display: false },
+      { left: "\\(", right: "\\)", display: false }
+    ],
+    ignoredTags: ["script", "noscript", "style", "textarea", "pre", "code"],
     throwOnError: false,
   };
 
@@ -94,12 +100,26 @@
 
   // Typeset LaTeX (KaTeX auto-render) inside an element. Safe to call when KaTeX has not loaded.
   function typeset(el) {
-    if (el && window.renderMathInElement) window.renderMathInElement(el, MATH_OPTS);
+    if (!el) return;
+    if (window.renderMathInElement) {
+      try {
+        window.renderMathInElement(el, MATH_OPTS);
+      } catch (e) {
+        console.warn("KaTeX render error:", e);
+      }
+    } else {
+      window.addEventListener("load", () => {
+        if (window.renderMathInElement) {
+          try { window.renderMathInElement(el, MATH_OPTS); } catch (e) {}
+        }
+      }, { once: true });
+    }
   }
 
   function cellHTML(col, v) {
     if (v === "Propagating" || v === "Yes") return `<span class="tag ok">${esc(v)}</span>`;
     if (v === "Evanescent" || v === "No") return `<span class="tag no">${esc(v)}</span>`;
+    if (v === "At Cutoff") return `<span class="tag tie">${esc(v)}</span>`;
     if (col === "Tie" && v && v !== "–") return `<span class="tag tie">${esc(v)}</span>`;
     if (typeof v === "number") return numOrDash(v);
     return esc(v ?? "–");
@@ -438,13 +458,14 @@
   function propRows(an) {
     return an.props.map((p) => {
       const ok = p.status === "Propagating";
+      const isCutoff = p.status === "At Cutoff";
       return {
         "Mode": p.mode.name, "fc (GHz)": round4(p.mode.fc), "Status": p.status,
-        "β (rad/m)": ok ? round4(p.beta) : "–",
-        "vp (×10⁸ m/s)": ok ? +(p.vp / 1e8).toFixed(4) : "–",
-        "vg (×10⁸ m/s)": ok ? +(p.vg / 1e8).toFixed(4) : "–",
-        "Z_TE (Ω)": ok ? round4(p.zte) : "–",
-        "Z_TM (Ω)": ok ? round4(p.ztm) : "–",
+        "β (rad/m)": ok ? round4(p.beta) : (isCutoff ? 0 : "–"),
+        "vp (×10⁸ m/s)": ok ? +(p.vp / 1e8).toFixed(4) : (isCutoff ? "∞" : "–"),
+        "vg (×10⁸ m/s)": ok ? +(p.vg / 1e8).toFixed(4) : (isCutoff ? 0 : "–"),
+        "Z_TE (Ω)": ok ? round4(p.zte) : (isCutoff ? "∞" : "–"),
+        "Z_TM (Ω)": ok ? round4(p.ztm) : (isCutoff ? 0 : "–"),
       };
     });
   }
@@ -513,6 +534,8 @@
   function showTab(name) {
     document.querySelectorAll("#tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === name)));
     document.querySelectorAll("[data-pane]").forEach((p) => { p.hidden = p.dataset.pane !== name; });
+    const active = document.querySelector(`[data-pane="${name}"]`);
+    if (active) typeset(active);
     drawTab(name);
   }
 
@@ -987,5 +1010,9 @@
     syncSearchInputs();
     typeset(document.body);     // typeset the formulas written in the page text
     run();                      // show a default analysis straight away
+  });
+
+  window.addEventListener("load", () => {
+    typeset(document.body);
   });
 })();
