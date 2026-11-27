@@ -1,9 +1,11 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Rectangular waveguide analyser: TE and TM modes, cutoff frequencies, propagation parameters, 3D field animation and Excel reports.">
+  <meta name="description"
+    content="Rectangular waveguide analyser: TE and TM modes, cutoff frequencies, propagation parameters, 3D field animation and Excel reports.">
   <title>Rectangular Waveguide Analyser | ECT307 Microwave Engineering</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -11,396 +13,383 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=31">
 </head>
+
 <body>
 
-<!-- ============================================================ HEADER -->
-<header class="topbar">
-  <div class="topbar-inner">
-    <a href="#home" class="brand">
-      <span class="brand-mark">WG</span>
-      <span class="brand-text">
-        <strong>Waveguide Analyser</strong>
-        <small>ECT307 · Microwave Engineering</small>
-      </span>
-    </a>
-    <nav class="nav" id="nav">
-      <a href="#home">Home</a>
-      <a href="#analyser">Analyser</a>
-      <a href="#method">Method</a>
-      <a href="#downloads">Downloads</a>
-      <a href="#about">About</a>
-    </nav>
-    <button class="menu-toggle" id="menuToggle" aria-label="Open menu">☰</button>
-  </div>
-</header>
-
-<!-- ============================================================ HERO -->
-<section id="home" class="hero">
-  <div class="hero-inner">
-    <p class="eyebrow">Indian Institute of Information Technology, Kota · B.Tech ECE · Semester V</p>
-    <h1>Rectangular Waveguide Analyser</h1>
-    <p class="lead">
-      Enter a waveguide size, a medium and an operating frequency. The analyser generates every TE and TM mode,
-      ranks them by cutoff with a hand-written merge sort, computes propagation parameters, and shows the
-      electric field in an animated 3D view with half-waves visible.
-    </p>
-    <div class="hero-actions">
-      <a class="btn btn-primary" href="#analyser">Open the analyser</a>
-      <a class="btn btn-ghost" href="#method">How it works</a>
+  <!-- ============================================================ HEADER -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="#home" class="brand">
+        <img src="logo_iiit.webp" alt="IIIT Kota logo" class="brand-logo">
+        <span class="brand-text">
+          <strong>Waveguide Analyser</strong>
+          <small>ECT307 · Microwave Engineering</small>
+        </span>
+      </a>
+      <nav class="nav" id="nav">
+        <a href="#home" class="active">Home</a>
+        <a href="#analyser">Analyser</a>
+        <a href="#about">About</a>
+      </nav>
+      <button class="menu-toggle" id="menuToggle" aria-label="Open menu">☰</button>
     </div>
-    <ul class="hero-stats">
-      <li><strong>TE and TM</strong><span>mode generation with duplicate guard</span></li>
-      <li><strong>O(n log n)</strong><span>merge sort of mode cutoffs</span></li>
-      <li><strong>3D</strong><span>animated E-field, guide wavelengths shown</span></li>
-      <li><strong>.xlsx</strong><span>formatted report with plots embedded</span></li>
-    </ul>
-  </div>
-</section>
+  </header>
 
-<!-- ============================================================ ANALYSER -->
-<section id="analyser" class="section">
-  <div class="container">
-    <header class="section-head">
-      <p class="eyebrow">Interactive tool</p>
-      <h2>Analyser</h2>
-      <p class="muted">Set the inputs on the left, then press <strong>Run analysis</strong>. Hover over any label for an explanation.</p>
-    </header>
-
-    <div class="analyser">
-      <!-- INPUT PANEL -->
-      <aside class="card panel" aria-label="Input panel">
-        <div class="panel-head">
-          <h3>Inputs</h3>
-          <div class="panel-tools">
-            <button type="button" class="btn btn-small btn-ghost" id="btnLoad">Load</button>
-            <button type="button" class="btn btn-small btn-ghost" id="btnSave">Save</button>
-            <button type="button" class="btn btn-small btn-ghost" id="btnReset">Reset</button>
-          </div>
+  <!-- ============================================================ HERO -->
+  <section id="home" class="hero">
+    <div class="hero-inner">
+      <div class="hero-copy">
+        <h1>Rectangular Waveguide Analyser</h1>
+        <p class="lead">
+          Enter a waveguide size, a medium and an operating frequency. The analyser generates every TE and TM mode,
+          ranks them by cutoff with a hand-written merge sort, computes propagation parameters, and shows the
+          electric field in an animated 3D view with half-waves visible.
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#analyser">Open the analyser <svg width="16" height="16" viewBox="0 0 16 16"
+              fill="none" aria-hidden="true">
+              <path d="M3.5 8h9m0 0L9 4.5M12.5 8 9 11.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+                stroke-linejoin="round" />
+            </svg></a>
         </div>
+      </div>
 
-        <form id="inputForm" novalidate>
-          <fieldset>
-            <legend>1 · Waveguide</legend>
-            <label class="field" title="Standard WR guide sizes, or Custom to enter your own a and b.">
-              <span>Waveguide</span>
-              <select id="guide"></select>
-            </label>
-            <div class="row-2">
-              <label class="field" title="Broad wall dimension in millimetres. TE10 cutoff = c / (2a).">
-                <span>Broad side a (mm)</span>
-                <input type="number" id="a" step="any" min="0">
-              </label>
-              <label class="field" title="Narrow wall dimension in millimetres.">
-                <span>Narrow side b (mm)</span>
-                <input type="number" id="b" step="any" min="0">
-              </label>
-            </div>
-          </fieldset>
+      <div class="hero-visual" aria-hidden="true">
+        <canvas id="heroWaveCanvas" class="hero-wave-canvas"></canvas>
+      </div>
+    </div>
+  </section>
 
-          <fieldset>
-            <legend>2 · Medium</legend>
-            <div class="row-2">
-              <label class="field" title="Relative permittivity of the fill. Air = 1.">
-                <span>εr</span>
-                <input type="number" id="er" step="any" min="1">
-              </label>
-              <label class="field" title="Relative permeability of the fill. Non-magnetic = 1.">
-                <span>μr</span>
-                <input type="number" id="mur" step="any" min="0.000001">
-              </label>
-            </div>
-          </fieldset>
+  <!-- ============================================================ ANALYSER -->
+  <section id="analyser" class="section">
+    <div class="container">
+      <header class="section-head">
+        <p class="eyebrow">Interactive tool</p>
+        <h2>Analyser</h2>
+        <p class="muted">Set the inputs on the left, then press <strong>Run analysis</strong>. Hover over any label for
+          an explanation.</p>
+      </header>
 
-          <fieldset>
-            <legend>3 · Operating frequency</legend>
-            <div class="radio-row" role="radiogroup" aria-label="Frequency input">
-              <label><input type="radio" name="freqMode" value="single" checked> Single</label>
-              <label><input type="radio" name="freqMode" value="range"> Range</label>
-              <label><input type="radio" name="freqMode" value="band"> Preset band</label>
+      <div class="analyser">
+        <!-- INPUT PANEL -->
+        <aside class="card panel" aria-label="Input panel">
+          <div class="panel-head">
+            <h3>Inputs</h3>
+            <div class="panel-tools">
+              <button type="button" class="btn btn-small btn-ghost" id="btnReset">Reset</button>
             </div>
-            <div data-show="single">
-              <label class="field" title="Operating frequency in GHz. Modes with fc below f propagate.">
-                <span>Frequency f (GHz)</span>
-                <input type="number" id="f" step="any" min="0">
-              </label>
-            </div>
-            <div data-show="range" hidden>
-              <div class="row-3">
-                <label class="field" title="Start of the sweep (GHz).">
-                  <span>f min (GHz)</span><input type="number" id="fmin" step="any" min="0">
-                </label>
-                <label class="field" title="End of the sweep (GHz). Must be larger than f min.">
-                  <span>f max (GHz)</span><input type="number" id="fmax" step="any" min="0">
-                </label>
-                <label class="field" title="Spacing of the sweep points (GHz).">
-                  <span>Step (GHz)</span><input type="number" id="step" step="any" min="0">
-                </label>
-              </div>
-              <label class="field" title="Frequency used for the propagation table inside the sweep.">
-                <span>Frequency for the propagation table (GHz)</span>
-                <input type="number" id="fRange" step="any" min="0">
-              </label>
-            </div>
-            <div data-show="band" hidden>
-              <label class="field" title="Standard radar or microwave band. Its centre frequency is used.">
-                <span>Preset band</span>
-                <select id="band"></select>
-              </label>
-            </div>
-          </fieldset>
-
-          <fieldset>
-            <legend>4 · Mode limits</legend>
-            <div class="row-2">
-              <label class="field" title="Largest m index along a. Higher limits add modes with higher cutoffs.">
-                <span>m max</span><input type="number" id="mMax" step="1" min="0">
-              </label>
-              <label class="field" title="Largest n index along b.">
-                <span>n max</span><input type="number" id="nMax" step="1" min="0">
-              </label>
-            </div>
-          </fieldset>
-
-          <fieldset>
-            <legend>5 · Optional extras</legend>
-            <p class="muted small">Switch on the extras you need. Each one shows its own settings.</p>
-            <div id="extrasForm" class="extras"></div>
-          </fieldset>
-
-          <div class="form-error" id="formError" role="alert" hidden></div>
-          <button type="submit" class="btn btn-primary btn-block" id="btnRun">Run analysis</button>
-        </form>
-      </aside>
-
-      <!-- RESULTS -->
-      <main class="results" id="results" aria-live="polite">
-        <div class="card empty" id="emptyState">
-          <h3>No results yet</h3>
-          <p class="muted">Press <strong>Run analysis</strong> to generate the modes, the cutoff table, propagation parameters and charts.</p>
-        </div>
-
-        <div id="resultsBody" hidden>
-          <div class="card summary-card">
-            <div class="summary-head">
-              <div>
-                <p class="eyebrow" id="sumGuide">Guide</p>
-                <h3 id="sumTitle">Results</h3>
-              </div>
-              <div class="summary-actions">
-                <button class="btn btn-small btn-ghost" id="btnExcelQuick">Excel report</button>
-                <button class="btn btn-small btn-ghost" id="btnCsvQuick">CSV</button>
-              </div>
-            </div>
-            <div class="kpis" id="kpis"></div>
-            <div id="warnings"></div>
           </div>
 
-          <nav class="tabs" role="tablist" id="tabs">
-            <button role="tab" data-tab="modes" aria-selected="true">Modes</button>
-            <button role="tab" data-tab="cutoff" aria-selected="false">Cutoff ranking</button>
-            <button role="tab" data-tab="prop" aria-selected="false">Propagation</button>
-            <button role="tab" data-tab="search" aria-selected="false">Search</button>
-            <button role="tab" data-tab="mode" aria-selected="false">Field &amp; 3D</button>
-            <button role="tab" data-tab="range" aria-selected="false">Frequency range</button>
-            <button role="tab" data-tab="extras" aria-selected="false">Extras</button>
-            <button role="tab" data-tab="explain" aria-selected="false">Explanations</button>
-          </nav>
-
-          <section class="tab-pane card" data-pane="modes">
-            <h3>All TE and TM modes</h3>
-            <p class="muted small">Every valid mode within the mode limits, one record per mode, with no duplicates.</p>
-            <div class="table-wrap" id="tblModes"></div>
-          </section>
-
-          <section class="tab-pane card" data-pane="cutoff" hidden>
-            <h3>Cutoff ranking</h3>
-            <p class="muted small">Sorted in ascending order with merge sort. Tied modes are flagged.</p>
-            <div class="chart" id="chartCutoff"></div>
-            <div class="table-wrap" id="tblCutoff"></div>
-          </section>
-
-          <section class="tab-pane card" data-pane="prop" hidden>
-            <h3>Propagation parameters</h3>
-            <p class="muted small">Parameters are shown for propagating modes. Evanescent modes (f below cutoff) are marked.</p>
-            <div class="table-wrap" id="tblProp"></div>
-          </section>
-
-          <section class="tab-pane card" data-pane="search" hidden>
-            <h3>Search and filter</h3>
-            <div class="search-bar">
-              <select id="searchType">
-                <option value="name">Find a mode by name</option>
-                <option value="below">Modes with cutoff below f</option>
-                <option value="between">Modes with cutoff in [f1, f2]</option>
-              </select>
-              <input type="text" id="searchName" placeholder="e.g. TE10" value="TE10">
-              <input type="number" id="searchF1" step="any" placeholder="f or f1 (GHz)">
-              <input type="number" id="searchF2" step="any" placeholder="f2 (GHz)" hidden>
-              <button class="btn btn-primary btn-small" id="btnSearch">Search</button>
+          <form id="inputForm" novalidate>
+            <div class="panel-run-bar">
+              <button type="submit" class="btn btn-primary" id="btnRun">Run analysis</button>
+              <label class="live-toggle" title="Automatically re-run analysis as you change inputs">
+                <input type="checkbox" id="liveUpdate" checked>
+                <span>Auto</span>
+              </label>
             </div>
-            <div id="searchResult"></div>
-          </section>
+            <div class="form-error" id="formError" role="alert" hidden></div>
 
-          <section class="tab-pane card" data-pane="mode" hidden>
-            <h3>Field and 3D animation</h3>
-            <div class="search-bar">
-              <select id="modeSelect"></select>
-              <button class="btn btn-primary btn-small" id="btnMode">Show field</button>
-              <select id="view3d" aria-label="3D view">
-                <option value="both" selected>3D: contour and wave</option>
-                <option value="contour">3D: contour only</option>
-                <option value="wave">3D: wave only</option>
-              </select>
+            <fieldset>
+              <legend>1 · Waveguide</legend>
+              <label class="field" title="Standard WR guide sizes, or Custom to enter your own a and b.">
+                <span>Waveguide</span>
+                <select id="guide"></select>
+              </label>
+              <div class="row-2">
+                <label class="field" title="Broad wall dimension in millimetres. TE10 cutoff = c / (2a).">
+                  <span>Broad side a (mm)</span>
+                  <input type="number" id="a" step="any" min="0">
+                </label>
+                <label class="field" title="Narrow wall dimension in millimetres.">
+                  <span>Narrow side b (mm)</span>
+                  <input type="number" id="b" step="any" min="0">
+                </label>
+              </div>
+            </fieldset>
+
+            <fieldset>
+              <legend>2 · Medium</legend>
+              <div class="row-2">
+                <label class="field" title="Relative permittivity of the fill. Air = 1.">
+                  <span>εr</span>
+                  <input type="number" id="er" step="any" min="1">
+                </label>
+                <label class="field" title="Relative permeability of the fill. Non-magnetic = 1.">
+                  <span>μr</span>
+                  <input type="number" id="mur" step="any" min="0.000001">
+                </label>
+              </div>
+            </fieldset>
+
+            <fieldset>
+              <legend>3 · Operating frequency</legend>
+              <div class="radio-row" role="radiogroup" aria-label="Frequency input">
+                <label><input type="radio" name="freqMode" value="single" checked> Single</label>
+                <label><input type="radio" name="freqMode" value="range"> Range</label>
+                <label><input type="radio" name="freqMode" value="band"> Preset band</label>
+              </div>
+              <div data-show="single">
+                <label class="field" title="Operating frequency in GHz. Modes with fc below f propagate.">
+                  <span>Frequency f (GHz)</span>
+                  <input type="number" id="f" step="any" min="0">
+                </label>
+              </div>
+              <div data-show="range" hidden>
+                <div class="row-3">
+                  <label class="field" title="Start of the sweep (GHz).">
+                    <span>f min (GHz)</span><input type="number" id="fmin" step="any" min="0">
+                  </label>
+                  <label class="field" title="End of the sweep (GHz). Must be larger than f min.">
+                    <span>f max (GHz)</span><input type="number" id="fmax" step="any" min="0">
+                  </label>
+                  <label class="field" title="Spacing of the sweep points (GHz).">
+                    <span>Step (GHz)</span><input type="number" id="step" step="any" min="0">
+                  </label>
+                </div>
+                <label class="field" title="Frequency used for the propagation table inside the sweep.">
+                  <span>Frequency for the propagation table (GHz)</span>
+                  <input type="number" id="fRange" step="any" min="0">
+                </label>
+              </div>
+              <div data-show="band" hidden>
+                <label class="field" title="Standard radar or microwave band. Its centre frequency is used.">
+                  <span>Preset band</span>
+                  <select id="band"></select>
+                </label>
+              </div>
+            </fieldset>
+
+            <fieldset>
+              <legend>4 · Mode limits</legend>
+              <div class="row-2">
+                <label class="field" title="Largest m index along a. Higher limits add modes with higher cutoffs.">
+                  <span>m max</span><input type="number" id="mMax" step="1" min="0">
+                </label>
+                <label class="field" title="Largest n index along b.">
+                  <span>n max</span><input type="number" id="nMax" step="1" min="0">
+                </label>
+              </div>
+            </fieldset>
+
+            <fieldset>
+              <legend>5 · Optional extras</legend>
+              <p class="muted small">Switch on the extras you need. Each one shows its own settings.</p>
+              <div id="extrasForm" class="extras"></div>
+            </fieldset>
+          </form>
+        </aside>
+
+        <!-- RESULTS -->
+        <main class="results" id="results" aria-live="polite">
+          <div class="card empty" id="emptyState">
+            <h3>No results yet</h3>
+            <p class="muted">Press <strong>Run analysis</strong> to generate the modes, the cutoff table, propagation
+              parameters and charts.</p>
+          </div>
+
+          <div id="resultsBody" hidden>
+            <div class="card summary-card">
+              <div class="summary-head">
+                <div>
+                  <p class="eyebrow" id="sumGuide">Guide</p>
+                  <h3 id="sumTitle">Results</h3>
+                </div>
+                <div class="summary-actions">
+                  <button type="button" class="btn btn-small btn-ghost" id="btnPdfQuick">PDF report</button>
+                  <button type="button" class="btn btn-small btn-ghost" id="btnCsvQuick">CSV</button>
+                </div>
+              </div>
+              <div class="kpis" id="kpis"></div>
+              <div id="warnings"></div>
             </div>
-            <div id="modeInfo"></div>
-            <div class="grid-2 charts-2">
-              <div><h4>2D transverse pattern</h4><div class="chart" id="chartField2d"></div></div>
-              <div><h4>3D animated E-field</h4><div class="chart chart-3d" id="chartField3d"></div></div>
-            </div>
-            <p class="muted small">Contour planes show the field on cross-sections every quarter guide wavelength (red positive, blue negative). Arrows show the transverse E-field. Drag the 3D view to rotate it, use Play and Pause, or drag the slider to step through the phase.</p>
-          </section>
 
-          <section class="tab-pane card" data-pane="range" hidden>
-            <h3>Frequency-range analysis</h3>
-            <p class="muted small" id="rangeNote"></p>
-            <div class="chart" id="chartRange"></div>
-            <div class="table-wrap" id="tblRange"></div>
-            <div class="table-wrap" id="tblInterval"></div>
-          </section>
+            <nav class="tabs" role="tablist" id="tabs">
+              <button role="tab" data-tab="modes" aria-selected="true">Modes</button>
+              <button role="tab" data-tab="cutoff" aria-selected="false">Cutoff ranking</button>
+              <button role="tab" data-tab="prop" aria-selected="false">Propagation</button>
+              <button role="tab" data-tab="search" aria-selected="false">Search</button>
+              <button role="tab" data-tab="mode" aria-selected="false">Field &amp; 3D</button>
+              <button role="tab" data-tab="range" aria-selected="false">Frequency range</button>
+              <button role="tab" data-tab="extras" aria-selected="false">Extras</button>
+              <button role="tab" data-tab="explain" aria-selected="false">Explanations</button>
+            </nav>
 
-          <section class="tab-pane card" data-pane="extras" hidden>
-            <h3>Optional extras</h3>
-            <p class="muted small" id="extrasNote">Enable extras in the input panel and run the analysis again.</p>
-            <div id="extrasOut"></div>
-          </section>
+            <section class="tab-pane card" data-pane="modes">
+              <h3>All TE and TM modes</h3>
+              <p class="muted small">Every valid mode within the mode limits, one record per mode, with no duplicates.
+              </p>
+              <div class="table-wrap" id="tblModes"></div>
+            </section>
 
-          <section class="tab-pane card" data-pane="explain" hidden>
-            <h3>Why the outputs look this way</h3>
-            <div id="explainOut"></div>
-          </section>
-        </div>
-      </main>
+            <section class="tab-pane card" data-pane="cutoff" hidden>
+              <h3>Cutoff ranking</h3>
+              <p class="muted small">Sorted in ascending order with merge sort. Tied modes are flagged.</p>
+              <div class="chart" id="chartCutoff"></div>
+              <div class="table-wrap" id="tblCutoff"></div>
+            </section>
+
+            <section class="tab-pane card" data-pane="prop" hidden>
+              <h3>Propagation parameters</h3>
+              <p class="muted small">Parameters are shown for propagating modes. Evanescent modes (f below cutoff) are
+                marked.</p>
+              <div class="table-wrap" id="tblProp"></div>
+            </section>
+
+            <section class="tab-pane card" data-pane="search" hidden>
+              <h3>Search and filter</h3>
+              <div class="search-bar">
+                <select id="searchType">
+                  <option value="name">Find a mode by name</option>
+                  <option value="below">Modes with cutoff below f</option>
+                  <option value="between">Modes with cutoff in [f1, f2]</option>
+                </select>
+                <input type="text" id="searchName" placeholder="e.g. TE10" value="TE10">
+                <input type="number" id="searchF1" step="any" placeholder="f or f1 (GHz)">
+                <input type="number" id="searchF2" step="any" placeholder="f2 (GHz)" hidden>
+                <button class="btn btn-primary btn-small" id="btnSearch">Search</button>
+              </div>
+              <div id="searchResult"></div>
+            </section>
+
+            <section class="tab-pane card" data-pane="mode" hidden>
+              <h3>Field and 3D animation</h3>
+              <div class="search-bar">
+                <select id="modeSelect"></select>
+                <button class="btn btn-primary btn-small" id="btnMode">Show field</button>
+                <select id="view3d" aria-label="3D view">
+                  <option value="both" selected>3D: contour and wave</option>
+                  <option value="contour">3D: contour only</option>
+                  <option value="wave">3D: wave only</option>
+                </select>
+              </div>
+              <div class="grid-2 charts-2">
+                <div>
+                  <h4>2D transverse pattern</h4>
+                  <div class="chart" id="chartField2d"></div>
+                </div>
+                <div>
+                  <h4>3D CST-style E-field contour</h4>
+                  <div class="chart chart-3d" id="chartField3d"></div>
+                </div>
+              </div>
+              <p class="muted small">CST-style |E| contour on the 3D waveguide surfaces (red = peak, blue = minimum). Drag the 3D view to rotate 360°, use Play and Pause, or drag the slider to step through the phase.</p>
+            </section>
+
+            <section class="tab-pane card" data-pane="range" hidden>
+              <h3>Frequency-range analysis</h3>
+              <p class="muted small" id="rangeNote"></p>
+              <div class="chart" id="chartRange"></div>
+              <div class="table-wrap" id="tblRange"></div>
+              <div class="table-wrap" id="tblInterval"></div>
+            </section>
+
+            <section class="tab-pane card" data-pane="extras" hidden>
+              <h3>Optional extras</h3>
+              <p class="muted small" id="extrasNote">Enable extras in the input panel and run the analysis again.</p>
+              <div id="extrasOut"></div>
+            </section>
+
+            <section class="tab-pane card" data-pane="explain" hidden>
+              <h3>Why the outputs look this way</h3>
+              <div id="explainOut"></div>
+            </section>
+          </div>
+        </main>
+      </div>
     </div>
-  </div>
-</section>
+  </section>
 
-<!-- ============================================================ METHOD -->
-<section id="method" class="section alt">
-  <div class="container">
-    <header class="section-head">
-      <p class="eyebrow">Method</p>
-      <h2>How the analyser works</h2>
-    </header>
-    <div class="steps">
-      <article class="card step"><span class="step-no">A</span><h3>Geometry and modes</h3>
-        <p>Inputs a, b, f, εr, μr and the mode limits. TE(m,n) for (m,n) ≠ (0,0) and TM(m,n) for m, n ≥ 1, each stored as a record with no duplicates.</p></article>
-      <article class="card step"><span class="step-no">B</span><h3>Cutoff and ranking</h3>
-        <p>\(f_c = \dfrac{c}{2\sqrt{\varepsilon_r\mu_r}}\sqrt{\left(\dfrac{m}{a}\right)^2+\left(\dfrac{n}{b}\right)^2}\). Modes are sorted with a hand-written merge sort in O(n log n). The dominant mode is the first one; ties are flagged.</p></article>
-      <article class="card step"><span class="step-no">C</span><h3>Propagation at f</h3>
-        <p>Modes with \(f &gt; f_c\) propagate and get \(\beta\), \(v_p\), \(v_g\), \(Z_{TE}\) and \(Z_{TM}\). Modes below cutoff are evanescent.</p></article>
-      <article class="card step"><span class="step-no">D</span><h3>Search</h3>
-        <p>Name lookup uses a dictionary. Cutoff ranges use binary search (bisect), so each query is O(log n).</p></article>
-      <article class="card step"><span class="step-no">E</span><h3>Output and extras</h3>
-        <p>Tables, plots, a 3D field animation (contour, wave or both), and the optional extras F1 to F6: εr sweep, dispersion, field plots, guide comparison, loss, and two-port S-parameters with VSWR and a Smith chart.</p></article>
+  <!-- ============================================================ ABOUT -->
+  <section id="about" class="section alt">
+    <div class="container about">
+      <div>
+        <p class="eyebrow">About the project</p>
+        <h2>ECT307 · Microwave Engineering</h2>
+        <p>
+          This group assignment analyses the propagation characteristics of a rectangular waveguide using appropriate
+          data structures and algorithms. The same calculation engine powers the Python desktop version, the Excel
+          report, and this website.
+        </p>
+        <ul class="checklist">
+          <li>Mode generation with duplicate prevention</li>
+          <li>Cutoff ranking with a hand-written merge sort</li>
+          <li>Propagation constants, velocities and wave impedances</li>
+          <li>Search and filter with dictionary and binary search</li>
+          <li>Optional extras F1 to F6 with interactive charts</li>
+        </ul>
+      </div>
+      <div class="card team">
+        <h3>Project team</h3>
+        <dl>
+          <dt>Course</dt>
+          <dd>ECT307 Microwave Engineering</dd>
+          <dt>Programme</dt>
+          <dd>B.Tech (ECE), Semester V</dd>
+          <dt>Institute</dt>
+          <dd>IIIT Kota</dd>
+          <dt>Submission</dt>
+          <dd>Group assignment, 5 members</dd>
+        </dl>
+        <table class="data team-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Name</th>
+              <th>Student ID</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>1</td>
+              <td>Aman</td>
+              <td>2024KUEC2037</td>
+            </tr>
+            <tr>
+              <td>2</td>
+              <td>Nilesh Kumar</td>
+              <td>2024KUEC2039</td>
+            </tr>
+            <tr>
+              <td>3</td>
+              <td>Sanjay</td>
+              <td>2024KUEC2042</td>
+            </tr>
+            <tr>
+              <td>4</td>
+              <td>Nain</td>
+              <td>2024KUEC2046</td>
+            </tr>
+            <tr>
+              <td>5</td>
+              <td>Garvit</td>
+              <td>2024KUEC2047</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </div>
+  </section>
 
-    <div class="card formulas">
-      <h3>Formulas</h3>
-      <table class="data">
-        <thead><tr><th>Quantity</th><th>Expression</th></tr></thead>
-        <tbody id="formulaRows"></tbody>
-      </table>
-      <p class="muted small">Simplified teaching models are used for the field display and the step discontinuity. They are stated as such in the report.</p>
+  <!-- ============================================================ FOOTER -->
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-bottom">
+        © 2025 ECT307 Microwave Engineering Group Project · Indian Institute of Information Technology, Kota
+      </div>
     </div>
-  </div>
-</section>
+  </footer>
 
-<!-- ============================================================ DOWNLOADS -->
-<section id="downloads" class="section">
-  <div class="container">
-    <header class="section-head">
-      <p class="eyebrow">Downloads</p>
-      <h2>Export your results</h2>
-      <p class="muted">Run an analysis first. Exports use the current inputs and results.</p>
-    </header>
-    <div class="download-grid">
-      <article class="card download">
-        <h3>Excel report (.xlsx)</h3>
-        <p>Formatted workbook: Summary, Inputs with reasons, Options, Explanations, all tables, and every plot embedded as an image.</p>
-        <button class="btn btn-primary" id="btnExcel">Download Excel</button>
-      </article>
-      <article class="card download">
-        <h3>Propagation table (.csv)</h3>
-        <p>Comma-separated values for the propagation table, for use in spreadsheets or the report.</p>
-        <button class="btn btn-ghost" id="btnCsv">Download CSV</button>
-      </article>
-      <article class="card download">
-        <h3>Settings (.json)</h3>
-        <p>Save the current inputs and load them later, or share them with a team member.</p>
-        <div class="btn-row">
-          <button class="btn btn-ghost" id="btnJsonDown">Download</button>
-          <label class="btn btn-ghost file-btn">Upload<input type="file" id="fileJson" accept="application/json" hidden></label>
-        </div>
-      </article>
-      <article class="card download">
-        <h3>Plot images (.png)</h3>
-        <p>Save any plot as a high-resolution PNG for the report. Open the Analyser, run the analysis, and use the camera icon on each chart.</p>
-        <a class="btn btn-ghost" href="#analyser">Go to the charts</a>
-      </article>
-    </div>
-  </div>
-</section>
-
-<!-- ============================================================ ABOUT -->
-<section id="about" class="section alt">
-  <div class="container about">
-    <div>
-      <p class="eyebrow">About the project</p>
-      <h2>ECT307 · Microwave Engineering</h2>
-      <p>
-        This group assignment analyses the propagation characteristics of a rectangular waveguide using appropriate
-        data structures and algorithms. The same calculation engine powers the Python desktop version, the Excel
-        report, and this website.
-      </p>
-      <ul class="checklist">
-        <li>Mode generation with duplicate prevention</li>
-        <li>Cutoff ranking with a hand-written merge sort</li>
-        <li>Propagation constants, velocities and wave impedances</li>
-        <li>Search and filter with dictionary and binary search</li>
-        <li>Optional extras F1 to F6 with interactive charts</li>
-      </ul>
-    </div>
-    <div class="card team">
-      <h3>Project team</h3>
-      <dl>
-        <dt>Course</dt><dd>ECT307 Microwave Engineering</dd>
-        <dt>Programme</dt><dd>B.Tech (ECE), Semester V</dd>
-        <dt>Institute</dt><dd>IIIT Kota</dd>
-        <dt>Submission</dt><dd>Group assignment, 5 members</dd>
-      </dl>
-      <table class="data team-table">
-        <thead><tr><th>#</th><th>Name</th><th>Student ID</th></tr></thead>
-        <tbody>
-          <tr><td>1</td><td>Nilesh Kumar</td><td>2024KUEC2039</td></tr>
-          <tr><td>2</td><td>Aman</td><td>2024KUEC2037</td></tr>
-          <tr><td>3</td><td>Sanjay</td><td>2024KUEC2042</td></tr>
-          <tr><td>4</td><td>Nain</td><td>2024KUEC2046</td></tr>
-          <tr><td>5</td><td>Garvit</td><td>2024KUEC2047</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </div>
-</section>
-
-
-<!-- Libraries (pinned versions) -->
-<script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
-<!-- Application -->
-<script src="engine.js"></script>
-<script src="charts.js"></script>
-<script src="app.js"></script>
+  <!-- Libraries (pinned versions) -->
+  <script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
+  <!-- Application -->
+  <script src="engine.js?v=42"></script>
+  <script src="charts.js?v=42"></script>
+  <script src="app.js?v=42"></script>
 </body>
+
 </html>

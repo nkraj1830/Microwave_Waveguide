@@ -8,7 +8,6 @@
   // ------------------------------------------------------------ constants
   const $ = (id) => document.getElementById(id);
   const NEPER_TO_DB = 8.685889638;
-  const STORE_KEY = "waveguide-analyser-settings";
   const BANDS = {
     L: [1.0, 2.0], S: [2.0, 4.0], C: [4.0, 8.0], X: [8.2, 12.4],
     Ku: [12.4, 18.0], K: [18.0, 26.5], Ka: [26.5, 40.0],
@@ -175,9 +174,11 @@
         <div class="extra-fields" id="fields-${def.code}" hidden>${fields || '<p class="muted small" style="grid-column:1/-1;margin:0">No settings needed.</p>'}</div>`;
       box.appendChild(wrap);
     }
-    $("formulaRows").innerHTML = WG.FORMULAS.map(([name, , tex]) =>
-      `<tr><td>${esc(name)}</td><td class="math-cell">\\[${tex}\\]</td></tr>`).join("");
-    typeset($("formulaRows"));
+    if ($("formulaRows")) {
+      $("formulaRows").innerHTML = WG.FORMULAS.map(([name, , tex]) =>
+        `<tr><td>${esc(name)}</td><td class="math-cell">\\[${tex}\\]</td></tr>`).join("");
+      typeset($("formulaRows"));
+    }
   }
 
   function syncGuide() {
@@ -314,7 +315,7 @@
   function hideError() { $("formError").hidden = true; }
 
   // ------------------------------------------------------------ run pipeline
-  function run() {
+  function run(silent = false) {
     hideError();
     const s = readSettings();
     const errors = validateSettings(s);
@@ -330,6 +331,8 @@
     state = { s, cfg, an, p, fl: extrasSweep(s, p, an), range, extras: {}, dispersion: null,
               mode: an.dominant ? an.dominant.name : null };
     computeExtras();
+    syncUrl(s);
+    syncPresets(s);
 
     $("searchF1").value = cfg.f;
     $("emptyState").hidden = true;
@@ -339,8 +342,9 @@
     renderExplain();
     renderRange();
     renderModeSelect();
-    showTab("modes");
-    $("results").scrollIntoView({ behavior: "smooth", block: "start" });
+    const activeTab = document.querySelector("#tabs [aria-selected='true']");
+    showTab(silent && activeTab ? activeTab.dataset.tab : "modes");
+    if (!silent) $("results").scrollIntoView({ behavior: "smooth", block: "start" });
     return true;
   }
 
@@ -414,10 +418,13 @@
         sub: an.slowest ? `${fmt(an.slowest.vg / 1e8)} × 10⁸ m/s` : "no propagating mode" },
       { label: "Single-mode band (TE10)", value: band ? `${fmt(band[0], 3)} to ${band[1] ? fmt(band[1], 3) : "…"} GHz` : "–",
         sub: band && !band[1] ? "no higher cutoff within limits" : "only TE10 propagates" },
-      { label: "Tie groups", value: an.ties.length, sub: an.ties.length ? an.ties.map((g) => g.map((m) => m.name).join(" = ")).join(" · ") : "none" },
+      { label: "Tie groups", value: an.ties.length, cls: "kpi-ties",
+        subHTML: an.ties.length
+          ? `<div class="tie-groups">${an.ties.map((g) => `<span class="tie-pill">${esc(g.map((m) => m.name).join(" = "))}</span>`).join("")}</div>`
+          : '<div class="sub">none</div>' },
     ];
-    $("kpis").innerHTML = kpis.map((k) => `<div class="kpi"><div class="label">${esc(k.label)}</div>` +
-      `<div class="value">${esc(String(k.value))}</div><div class="sub">${esc(k.sub)}</div></div>`).join("");
+    $("kpis").innerHTML = kpis.map((k) => `<div class="kpi${k.cls ? ` ${k.cls}` : ""}"><div class="label">${esc(k.label)}</div>` +
+      `<div class="value">${esc(String(k.value))}</div>${k.subHTML || `<div class="sub">${esc(k.sub)}</div>`}</div>`).join("");
     $("warnings").innerHTML = an.warnings.map((w) => `<div class="warning">${esc(w)}</div>`).join("");
   }
 
@@ -447,6 +454,20 @@
         "Z_TM (Ω)": ok ? round4(p.ztm) : "–",
       };
     });
+  }
+
+  function syncPaneHeight() {
+    const panel = document.querySelector(".panel");
+    const panes = document.querySelectorAll(".tab-pane");
+    if (!panel || window.innerWidth <= 1040) {
+      panes.forEach((p) => { p.style.height = ""; p.style.overflowY = ""; });
+      return;
+    }
+    const pane = document.querySelector(".tab-pane:not([hidden])");
+    if (!pane) return;
+    const avail = Math.floor(panel.getBoundingClientRect().bottom - pane.getBoundingClientRect().top);
+    pane.style.height = `${Math.max(360, avail)}px`;
+    pane.style.overflowY = "auto";
   }
 
   function renderTables() {
@@ -483,6 +504,7 @@
   }
 
   function renderModeInfo() {
+    if (!$("modeInfo")) return;
     const md = ctx().md;
     if (!md) { $("modeInfo").innerHTML = ""; return; }
     const cfg = state.cfg;
@@ -518,8 +540,18 @@
 
   function drawTab(name) {
     if (!state) return;
+    requestAnimationFrame(syncPaneHeight);
     if (name === "cutoff") drawChart("cutoff", $("chartCutoff"), ctx());
-    if (name === "mode") { renderModeInfo(); drawModeCharts(); }
+    if (name === "mode") {
+      renderModeInfo();
+      drawModeCharts();
+      requestAnimationFrame(() => {
+        if (window.Plotly) {
+          if ($("chartField2d")) Plotly.Plots.resize($("chartField2d"));
+          if ($("chartField3d")) Plotly.Plots.resize($("chartField3d"));
+        }
+      });
+    }
     if (name === "range") {
       if (state.range) drawChart("range", $("chartRange"), ctx());
       else $("chartRange").innerHTML = '<p class="muted">Choose Range or Preset band in the input panel to see a frequency sweep.</p>';
@@ -661,286 +693,386 @@
     if (state && t !== "name" && $("searchF1").value === "") $("searchF1").value = state.cfg.f;
   }
 
-  // ------------------------------------------------------------ Excel export (ExcelJS, formatted, plots embedded)
-  const XL_HDR = "FF1F4E78";
-  const XL_BORDER = { top: { style: "thin", color: { argb: "FFB7C9D9" } }, left: { style: "thin", color: { argb: "FFB7C9D9" } },
-    bottom: { style: "thin", color: { argb: "FFB7C9D9" } }, right: { style: "thin", color: { argb: "FFB7C9D9" } } };
-  const XL_GREEN = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE2F0D9" } };
-  const XL_RED = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFBE5D6" } };
-  const XL_ZEBRA = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF2F6FA" } };
-
-  function xlTitle(ws, row, text, size = 14) {
-    const c = ws.getCell(row, 1);
-    c.value = text;
-    c.font = { bold: true, size, color: { argb: XL_HDR } };
-    return row + 1;
-  }
-
-  function xlBlock(ws, row, title, cols, rows, note = "") {
-    ws.getCell(row, 1).value = title;
-    ws.getCell(row, 1).font = { bold: true, size: 12, color: { argb: XL_HDR } };
-    row++;
-    if (note) {
-      ws.getCell(row, 1).value = note;
-      ws.getCell(row, 1).font = { italic: true, color: { argb: "FF595959" } };
-      row++;
-    }
-    cols.forEach((col, j) => {
-      const c = ws.getCell(row, j + 1);
-      c.value = col;
-      c.font = { bold: true, color: { argb: "FFFFFFFF" } };
-      c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: XL_HDR } };
-      c.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
-      c.border = XL_BORDER;
+  function loadLogoPng(src = "logo_iiit.webp") {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const c = document.createElement("canvas");
+          c.width = img.naturalWidth || 128;
+          c.height = img.naturalHeight || 128;
+          c.getContext("2d").drawImage(img, 0, 0);
+          resolve(c.toDataURL("image/png"));
+        } catch { resolve(null); }
+      };
+      img.onerror = () => resolve(null);
+      img.src = src;
     });
-    row++;
-    rows.forEach((r, i) => {
-      cols.forEach((col, j) => {
-        let v = r[col];
-        if (typeof v === "number" && !Number.isFinite(v)) v = "–";
-        const c = ws.getCell(row, j + 1);
-        c.value = v === undefined ? "–" : v;
-        c.border = XL_BORDER;
-        c.alignment = { horizontal: "center" };
-        if (typeof v === "number" && !Number.isInteger(v)) c.numFmt = Math.abs(v) < 1e4 ? "0.0000" : "0.000E+00";
-        if (i % 2 === 1) c.fill = XL_ZEBRA;
-        if (v === "Propagating" || v === "Yes") c.fill = XL_GREEN;
-        if (v === "Evanescent" || v === "No") c.fill = XL_RED;
-      });
-      row++;
-    });
-    return row + 1;
   }
 
-  function xlAutosize(ws, min = 12, max = 60) {
-    const widths = {};
-    ws.eachRow((row) => row.eachCell({ includeEmpty: false }, (cell, col) => {
-      const len = String(cell.value ?? "").length;
-      widths[col] = Math.max(widths[col] || 0, len);
-    }));
-    for (const [col, w] of Object.entries(widths)) ws.getColumn(Number(col)).width = Math.max(min, Math.min(max, w + 3));
-  }
-
-  function sheetSummary(wb) {
-    const ws = wb.addWorksheet("Summary", { views: [{ showGridLines: false }] });
-    const { an, cfg, s } = state;
-    let r = xlTitle(ws, 1, "ECT307 Rectangular Waveguide Analysis: Summary");
-    ws.getCell(r, 1).value = `Generated: ${new Date().toLocaleString("en-GB")}  ·  Developed by Nilesh Kumar`;
-    ws.getCell(r, 1).font = { italic: true, color: { argb: "FF595959" } };
-    const band = WG.singleModeBand(an);
-    const rows = [
-      { Item: "Waveguide", Result: `${s.guide}: a = ${cfg.a} mm, b = ${cfg.b} mm` },
-      { Item: "Medium", Result: `εr = ${cfg.er}, μr = ${cfg.mur}` },
-      { Item: "Operating frequency", Result: `${cfg.f} GHz` },
-      { Item: "Mode limits", Result: `m max = ${cfg.mMax}, n max = ${cfg.nMax}` },
-      { Item: "Total modes generated", Result: an.modes.length },
-      { Item: "Dominant mode", Result: `${an.dominant.name}, fc = ${fmt(an.dominant.fc)} GHz` },
-      { Item: "Propagating modes at f", Result: `${an.nProp} of ${an.modes.length}` },
-      { Item: "Highest phase velocity", Result: an.fastest ? `${an.fastest.mode.name}, vp = ${fmt(an.fastest.vp / 1e8)} × 10^8 m/s` : "none" },
-      { Item: "Lowest group velocity", Result: an.slowest ? `${an.slowest.mode.name}, vg = ${fmt(an.slowest.vg / 1e8)} × 10^8 m/s` : "none" },
-      { Item: "Tie groups", Result: an.ties.map((g) => "{" + g.map((m) => m.name).join(", ") + "}").join("; ") || "none" },
-      { Item: "Single-mode band (TE10)", Result: band ? `${fmt(band[0])} GHz to ${band[1] ? fmt(band[1]) + " GHz" : "no higher cutoff"}` : "not applicable" },
-      { Item: "Warnings", Result: an.warnings.join("; ") || "none" },
-    ];
-    r = xlBlock(ws, r + 1, "Key results", ["Item", "Result"], rows, "All values are computed by engine.js from the inputs on the Inputs sheet.");
-    xlAutosize(ws);
-    ws.getColumn(1).width = 30;
-    ws.getColumn(2).width = 70;
-  }
-
-  function sheetInputs(wb) {
-    const ws = wb.addWorksheet("Inputs", { views: [{ showGridLines: false }] });
-    const s = state.s;
-    const val = (key) => {
-      if (["fmin", "fmax", "step"].includes(key)) return s.freqMode === "range" ? s[key] : "–";
-      if (key === "band") return s.freqMode === "band" ? s.band : "–";
-      if (key === "f") return s.freqMode === "range" ? `${s.fRange} (table point)` : s.freqMode === "band" ? `${state.p.f} (band centre)` : s.f;
-      if (key === "freqMode") return { single: "Single", range: "Range", band: "Preset band" }[s.freqMode];
-      return s[key];
-    };
-    const rows = INPUT_INFO.map(([label, key, unit, allowed, why]) => ({
-      "Parameter": label, "Value used": val(key), "Unit": unit, "Allowed": allowed, "Why it matters": why,
-    }));
-    const r = xlTitle(ws, 1, "Inputs used and why they matter");
-    xlBlock(ws, r + 1, "Core inputs", ["Parameter", "Value used", "Unit", "Allowed", "Why it matters"], rows,
-      "Use the ? help in the website input panel for more detail on each field.");
-    xlAutosize(ws);
-    ws.getColumn(5).width = 90;
-  }
-
-  function sheetOptions(wb) {
-    const ws = wb.addWorksheet("Options", { views: [{ showGridLines: false }] });
-    const rows = EXTRA_DEFS.map((def) => {
-      const on = !!state.s.extras[def.code];
-      const settings = on ? Object.entries(state.s.extras[def.code]).map(([k, v]) => `${k} = ${v}`).join(", ") : "–";
-      return { "Extra": `${def.code} ${def.label}`, "Enabled": on ? "Yes" : "No", "Settings used": settings, "Purpose": def.purpose };
-    });
-    const r = xlTitle(ws, 1, "Optional extras: switched on or off and the settings used");
-    xlBlock(ws, r + 1, "Extras", ["Extra", "Enabled", "Settings used", "Purpose"], rows,
-      "Only enabled extras produce results in the Extras sheet and the Plots sheet.");
-    xlAutosize(ws);
-    ws.getColumn(3).width = 45;
-    ws.getColumn(4).width = 70;
-  }
-
-  function sheetExplain(wb) {
-    const ws = wb.addWorksheet("Explanations", { views: [{ showGridLines: false }] });
-    let r = xlTitle(ws, 1, "Why the outputs look the way they do");
-    r++;
-    ws.getCell(r, 1).value = "Topic";
-    ws.getCell(r, 2).value = "Explanation";
-    [1, 2].forEach((c) => { ws.getCell(r, c).font = { bold: true, color: { argb: "FFFFFFFF" } };
-      ws.getCell(r, c).fill = { type: "pattern", pattern: "solid", fgColor: { argb: XL_HDR } }; });
-    r++;
-    for (const [topic, text] of WG.explain(state.an)) {
-      ws.getCell(r, 1).value = topic;
-      ws.getCell(r, 1).font = { bold: true };
-      ws.getCell(r, 1).alignment = { vertical: "top" };
-      ws.getCell(r, 2).value = text;
-      ws.getCell(r, 2).alignment = { wrapText: true, vertical: "top" };
-      ws.getRow(r).height = 15 * Math.max(1, Math.ceil(text.length / 105));
-      r++;
-    }
-    r++;
-    r = xlTitle(ws, r, "Formulas used", 12);
-    for (const [topic, text] of WG.FORMULAS) {
-      ws.getCell(r, 1).value = topic;
-      ws.getCell(r, 2).value = text;
-      r++;
-    }
-    ws.getColumn(1).width = 28;
-    ws.getColumn(2).width = 110;
-  }
-
-  function sheetCore(wb) {
-    const { an } = state;
-    const cfg = state.cfg;
-    const addTable = (name, blocks) => {
-      const ws = wb.addWorksheet(name, { views: [{ showGridLines: false }] });
-      let r = xlTitle(ws, 1, `${name} results`);
-      r++;
-      for (const b of blocks) r = xlBlock(ws, r, b.title, b.cols, b.rows, b.note);
-      xlAutosize(ws);
-      return ws;
-    };
-    addTable("Modes", [{ title: "All TE and TM modes", cols: ["Mode", "Type", "m", "n", "fc (GHz)"], rows: modeRows(an),
-      note: "Every TE(m,n) with (m,n) ≠ (0,0) and TM(m,n) with m, n ≥ 1, without duplicates." }]);
-    addTable("Cutoff", [
-      { title: "Modes sorted by cutoff (ascending)", cols: ["Rank", "Mode", "fc (GHz)", "Role", "Tie"], rows: cutoffRows(an),
-        note: "Sorted with a hand-written merge sort, O(n log n). Ties = cutoffs within 0.1 %." },
-    ]);
-    addTable("Propagation", [{ title: `Propagation parameters at f = ${cfg.f} GHz`,
-      cols: ["Mode", "fc (GHz)", "Status", "β (rad/m)", "vp (×10⁸ m/s)", "vg (×10⁸ m/s)", "Z_TE (Ω)", "Z_TM (Ω)"],
-      rows: propRows(an), note: "Status is Propagating when f > fc, otherwise Evanescent (parameters left empty)." }]);
-    if (lastSearch) addTable("Search", [{ title: lastSearch.title, cols: ["Mode", "fc (GHz)", "Status"], rows: lastSearch.rows,
-      note: lastSearch.note }]);
-    if (state.range) addTable("Freq_Range", [
-      { title: "Propagating modes across the range", cols: ["f (GHz)", "Propagating modes"], rows: state.range.rows },
-      { title: "Propagation interval of each mode", cols: ["Mode", "fc (GHz)", "Propagates from (GHz)", "Up to (GHz)"], rows: state.range.intervals },
-    ]);
-    const extrasBlocks = Object.keys(state.s.extras).map((code) => extraTable(code)).filter(Boolean)
-      .map((t) => ({ title: t.title, cols: t.cols, rows: t.rows, note: t.note }));
-    if (extrasBlocks.length) addTable("Extras", extrasBlocks);
-  }
-
-  async function sheetPlots(wb) {
-    const ws = wb.addWorksheet("Plots", { views: [{ showGridLines: false }] });
-    let r = xlTitle(ws, 1, "Plots (images from the analysis)");
-    r++;
-    const names = ["cutoff", "field2d", "field3d"];
-    if (state.range) names.push("range");
-    for (const code of Object.keys(state.s.extras)) names.push(...extraCharts(code));
-
-    for (const name of names) {
-      const def = CHARTS[name];
-      const c = ctx();
-      ws.getCell(r, 1).value = def.title;
-      ws.getCell(r, 1).font = { bold: true, size: 12, color: { argb: XL_HDR } };
-      r++;
-      ws.getCell(r, 1).value = def.caption;
-      ws.getCell(r, 1).font = { italic: true, color: { argb: "FF595959" } };
-      r++;
-      try {
-        const url = await chartPng(name, c, 900, 500);
-        const id = wb.addImage({ base64: url.split(",")[1], extension: "png" });
-        ws.addImage(id, { tl: { col: 0, row: r - 1 }, ext: { width: 720, height: 400 } });
-        r += 23;
-      } catch (e) {
-        ws.getCell(r, 1).value = "Image could not be rendered: " + e.message;
-        r += 2;
-      }
-    }
-    ws.getColumn(1).width = 100;
-  }
-
-  async function exportExcel() {
+  // ------------------------------------------------------------ PDF export (jsPDF + autoTable, strict IIIT Kota academic format)
+  async function exportPdf() {
     if (!state) { showError("Run the analysis first, then export."); return; }
-    if (!window.ExcelJS) { showError("The Excel library did not load. Check your internet connection and reload."); return; }
-    const btns = [$("btnExcel"), $("btnExcelQuick")];
-    btns.forEach((b) => { b.disabled = true; });
-    $("btnExcel").textContent = "Preparing report…";
+    if (!window.jspdf || !window.jspdf.jsPDF) {
+      showError("The PDF library did not load. Check your internet connection and reload.");
+      return;
+    }
+    const btn = $("btnPdfQuick");
+    if (btn) { btn.disabled = true; btn.textContent = "Generating PDF..."; }
     try {
-      const wb = new ExcelJS.Workbook();
-      wb.creator = "Nilesh Kumar";
-      wb.created = new Date();
-      sheetSummary(wb);
-      sheetInputs(wb);
-      sheetOptions(wb);
-      sheetExplain(wb);
-      sheetCore(wb);
-      await sheetPlots(wb);
-      const buf = await wb.xlsx.writeBuffer();
-      downloadBlob(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
-        "waveguide_report.xlsx");
+      const logoPng = await loadLogoPng("logo_iiit.webp");
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+      const { an, cfg, s } = state;
+      const pageW = doc.internal.pageSize.getWidth();
+      const pageH = doc.internal.pageSize.getHeight();
+      const margin = 20;
+      const band = WG.singleModeBand(an);
+
+      // Formal IIIT Kota Header (Times, logo on right, date/time on left, subtle navy/blue rule)
+      const now = new Date();
+      const dateStr = now.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+      const timeStr = now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+
+      doc.setFont("times", "bold");
+      doc.setTextColor(14, 34, 57);
+      doc.setFontSize(12.5);
+      doc.text("INDIAN INSTITUTE OF INFORMATION TECHNOLOGY KOTA", margin, 17);
+
+      doc.setTextColor(29, 78, 216);
+      doc.setFontSize(11);
+      doc.text("Rectangular Waveguide Analyser Report", margin, 23);
+
+      doc.setFont("times", "normal");
+      doc.setTextColor(51, 65, 85);
+      doc.setFontSize(10);
+      doc.text(`Date of Generation: ${dateStr}`, margin, 30);
+      doc.text(`Time of Generation: ${timeStr}`, margin, 35);
+
+      if (logoPng) {
+        doc.addImage(logoPng, "PNG", pageW - margin - 20, 13, 20, 20);
+      }
+
+      doc.setDrawColor(14, 34, 57);
+      doc.setLineWidth(0.6);
+      doc.line(margin, 38.5, pageW - margin, 38.5);
+      doc.setDrawColor(59, 130, 246);
+      doc.setLineWidth(0.25);
+      doc.line(margin, 39.4, pageW - margin, 39.4);
+
+      let y = 47.5;
+      const sectionTitle = (title, sub = "") => {
+        if (y > pageH - 46) { doc.addPage(); y = 20; }
+        doc.setFont("times", "bold");
+        doc.setFontSize(11.5);
+        doc.setTextColor(14, 34, 57);
+        doc.text(title, margin, y);
+        if (sub) {
+          doc.setFont("times", "normal");
+          doc.setFontSize(9.5);
+          doc.setTextColor(71, 85, 105);
+          doc.text(sub, margin, y + 4.8);
+          y += 7.5;
+        } else {
+          y += 3.5;
+        }
+      };
+
+      const tblDefaults = {
+        margin: { left: margin, right: margin, top: 18, bottom: 22 },
+        theme: "grid",
+        styles: {
+          font: "times", fontSize: 9, cellPadding: 2.2,
+          textColor: [15, 23, 42], lineColor: [180, 192, 208], lineWidth: 0.22,
+        },
+        headStyles: {
+          fillColor: [226, 234, 244], textColor: [14, 34, 57],
+          fontStyle: "bold", halign: "center", lineColor: [148, 163, 184], lineWidth: 0.25,
+        },
+        alternateRowStyles: { fillColor: [248, 250, 252] },
+      };
+
+      // A. Input Parameters & Summary
+      sectionTitle("A. Waveguide Parameters & Analysis Summary");
+      const summaryRows = [
+        ["Waveguide", `${s.guide} (a = ${cfg.a} mm, b = ${cfg.b} mm)`, "Dominant Mode", `${an.dominant.name} (fc = ${fmt(an.dominant.fc)} GHz)`],
+        ["Medium", `er = ${cfg.er}, mur = ${cfg.mur}`, "Propagating Modes", `${an.nProp} of ${an.modes.length}`],
+        ["Operating Frequency (f)", `${cfg.f} GHz`, "Single-Mode Band", band ? `${fmt(band[0], 3)} to ${band[1] ? fmt(band[1], 3) : "..."} GHz` : "N/A"],
+        ["Mode Index Limits", `m_max = ${cfg.mMax}, n_max = ${cfg.nMax}`, "Highest Phase Velocity", an.fastest ? `${an.fastest.mode.name} (${fmt(an.fastest.vp / 1e8)} x 10^8 m/s)` : "-"],
+        ["Total Valid Modes", `${an.modes.length} (no duplicates)`, "Lowest Group Velocity", an.slowest ? `${an.slowest.mode.name} (${fmt(an.slowest.vg / 1e8)} x 10^8 m/s)` : "-"],
+        ["Degenerate Tie Groups", an.ties.length ? an.ties.map((g) => g.map((m) => m.name).join(" = ")).join("; ") : "None", "Sorting Complexity", "Merge Sort, O(n log n)"],
+      ];
+      doc.autoTable({
+        ...tblDefaults,
+        startY: y,
+        head: [["Input Parameter", "Value", "Output Metric", "Result"]],
+        body: summaryRows,
+        columnStyles: {
+          0: { fontStyle: "bold", fillColor: [241, 245, 249], cellWidth: 36 },
+          1: { cellWidth: 49 },
+          2: { fontStyle: "bold", fillColor: [241, 245, 249], cellWidth: 36 },
+          3: { cellWidth: 49 },
+        },
+        didParseCell: (data) => {
+          if (data.section === "body" && data.column.index === 3 && (data.row.index === 0 || data.row.index === 2)) {
+            data.cell.styles.fillColor = [239, 246, 255];
+            data.cell.styles.textColor = [29, 78, 216];
+            data.cell.styles.fontStyle = "bold";
+          }
+        },
+      });
+      y = doc.lastAutoTable.finalY + 9;
+
+      // B. Dominant & First Five Modes
+      sectionTitle("B. Dominant and First Five Modes", "First five modes arranged in ascending order of cutoff frequency.");
+      const propMap = new Map(an.props.map((p) => [p.mode.name, p]));
+      const first5Body = an.first5.map((m, i) => {
+        const pr = propMap.get(m.name);
+        return [i + 1, m.name, m.kind, `(${m.m}, ${m.n})`, fmt(m.fc), i === 0 ? "Dominant" : "Higher-order", pr ? pr.status : "-"];
+      });
+      doc.autoTable({
+        ...tblDefaults,
+        startY: y,
+        head: [["Rank", "Mode", "Type", "(m, n)", "fc (GHz)", "Role", "Status at f"]],
+        body: first5Body,
+        columnStyles: {
+          0: { halign: "center", cellWidth: 14 },
+          1: { halign: "center", fontStyle: "bold" },
+          2: { halign: "center" },
+          3: { halign: "center" },
+          4: { halign: "right" },
+          5: { halign: "center" },
+          6: { halign: "center" },
+        },
+        didParseCell: (data) => {
+          if (data.section === "body" && data.row.index === 0) {
+            data.cell.styles.fillColor = [239, 246, 255];
+            data.cell.styles.fontStyle = "bold";
+          }
+          if (data.section === "body" && data.column.index === 6) {
+            if (data.cell.raw === "Propagating") {
+              data.cell.styles.fillColor = [240, 253, 244];
+              data.cell.styles.textColor = [21, 128, 61];
+              data.cell.styles.fontStyle = "bold";
+            } else if (data.cell.raw === "Evanescent") {
+              data.cell.styles.fillColor = [254, 242, 242];
+              data.cell.styles.textColor = [185, 28, 28];
+            }
+          }
+        },
+      });
+      y = doc.lastAutoTable.finalY + 9;
+
+      // C. List of Valid TE and TM Modes
+      sectionTitle("C. List of Valid TE and TM Modes", "Generated within the specified mode-index limits with duplicate prevention.");
+      doc.autoTable({
+        ...tblDefaults,
+        startY: y,
+        head: [["S.No.", "Mode", "Type", "m", "n", "Cutoff fc (GHz)"]],
+        body: an.modes.map((m, i) => [i + 1, m.name, m.kind, m.m, m.n, fmt(m.fc)]),
+        columnStyles: {
+          0: { halign: "center", cellWidth: 14 },
+          1: { halign: "center", fontStyle: "bold" },
+          2: { halign: "center" },
+          3: { halign: "center" },
+          4: { halign: "center" },
+          5: { halign: "right" },
+        },
+      });
+      y = doc.lastAutoTable.finalY + 9;
+
+      // D. Cutoff Frequencies Sorted in Ascending Order
+      sectionTitle("D. Cutoff Frequencies Sorted in Ascending Order", "Ranked using Merge Sort; identical or nearly identical cutoffs (<= 0.1%) flagged.");
+      doc.autoTable({
+        ...tblDefaults,
+        startY: y,
+        head: [["Rank", "Mode", "Cutoff fc (GHz)", "Role", "Tie Group"]],
+        body: cutoffRows(an).map((r) => [r["Rank"], r["Mode"], fmt(r["fc (GHz)"]), r["Role"], r["Tie"]]),
+        columnStyles: {
+          0: { halign: "center", cellWidth: 15 },
+          1: { halign: "center", fontStyle: "bold" },
+          2: { halign: "right" },
+          3: { halign: "center" },
+          4: { halign: "center" },
+        },
+        didParseCell: (data) => {
+          if (data.section === "body" && data.row.index === 0) {
+            data.cell.styles.fillColor = [239, 246, 255];
+          }
+          if (data.section === "body" && data.column.index === 4 && data.cell.raw && data.cell.raw !== "–" && data.cell.raw !== "-") {
+            data.cell.styles.fillColor = [254, 249, 195];
+            data.cell.styles.textColor = [146, 64, 14];
+            data.cell.styles.fontStyle = "bold";
+          }
+        },
+      });
+      y = doc.lastAutoTable.finalY + 9;
+
+      // E. Propagation Status & Parameters
+      sectionTitle(`E. Propagation Status and Parameters at f = ${cfg.f} GHz`, "Parameters computed for propagating modes (f > fc); modes below cutoff marked Evanescent.");
+      doc.autoTable({
+        ...tblDefaults,
+        startY: y,
+        head: [["Mode", "fc (GHz)", "Status", "beta (rad/m)", "vp (x10^8 m/s)", "vg (x10^8 m/s)", "Z_TE (Ohm)", "Z_TM (Ohm)"]],
+        body: an.props.map((p) => {
+          const ok = p.status === "Propagating";
+          return [
+            p.mode.name, fmt(p.mode.fc), p.status,
+            ok ? fmt(p.beta) : "-",
+            ok ? fmt(p.vp / 1e8) : "-",
+            ok ? fmt(p.vg / 1e8) : "-",
+            ok ? fmt(p.zte) : "-",
+            ok ? fmt(p.ztm) : "-",
+          ];
+        }),
+        columnStyles: {
+          0: { halign: "center", fontStyle: "bold" },
+          1: { halign: "right" },
+          2: { halign: "center" },
+          3: { halign: "right" },
+          4: { halign: "right" },
+          5: { halign: "right" },
+          6: { halign: "right" },
+          7: { halign: "right" },
+        },
+        didParseCell: (data) => {
+          if (data.section === "body" && data.column.index === 2) {
+            if (data.cell.raw === "Propagating") {
+              data.cell.styles.fillColor = [240, 253, 244];
+              data.cell.styles.textColor = [21, 128, 61];
+              data.cell.styles.fontStyle = "bold";
+            } else if (data.cell.raw === "Evanescent") {
+              data.cell.styles.fillColor = [254, 242, 242];
+              data.cell.styles.textColor = [185, 28, 28];
+            }
+          }
+        },
+      });
+
+      // Running page footer matching reference ("Page X of Y" bottom-right)
+      const totalPages = doc.internal.getNumberOfPages();
+      for (let i = 1; i <= totalPages; i++) {
+        doc.setPage(i);
+        doc.setFont("times", "bold");
+        doc.setFontSize(9.5);
+        doc.setTextColor(0, 0, 0);
+        doc.text(`Page ${i} of ${totalPages}`, pageW - margin, pageH - 12, { align: "right" });
+      }
+
+      doc.save("waveguide_report.pdf");
     } catch (e) {
-      showError("Excel export failed: " + e.message);
+      showError("PDF export failed: " + e.message);
     } finally {
-      btns.forEach((b) => { b.disabled = false; });
-      $("btnExcel").textContent = "Download Excel";
+      if (btn) { btn.disabled = false; btn.textContent = "PDF report"; }
     }
   }
 
   function exportCsv() {
     if (!state) { showError("Run the analysis first, then export."); return; }
+    const { cfg, s } = state;
     const rows = propRows(state.an);
     const cols = Object.keys(rows[0]);
-    const q = (v) => { const s = String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-    const csv = [cols.join(","), ...rows.map((r) => cols.map((c) => q(r[c])).join(","))].join("\n");
+    const q = (v) => { const str = String(v); return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str; };
+    const meta = [
+      `# Rectangular Waveguide Analyser — Propagation Report`,
+      `# Waveguide: ${s.guide}, a = ${cfg.a} mm, b = ${cfg.b} mm`,
+      `# Medium: er = ${cfg.er}, mur = ${cfg.mur}`,
+      `# Operating frequency: f = ${cfg.f} GHz, Mode limits: mMax = ${cfg.mMax}, nMax = ${cfg.nMax}`,
+      `# Generated: ${new Date().toISOString()}`,
+    ];
+    const csv = [...meta, cols.join(","), ...rows.map((r) => cols.map((c) => q(r[c])).join(","))].join("\n");
     downloadBlob(new Blob([csv], { type: "text/csv;charset=utf-8" }), "propagation_table.csv");
+  }
+
+  // ------------------------------------------------------------ URL state & presets
+  const URL_NUM_KEYS = ["a", "b", "er", "mur", "f", "fmin", "fmax", "step", "fRange", "mMax", "nMax"];
+  const URL_STR_KEYS = ["guide", "freqMode", "band"];
+
+  function readUrlSettings() {
+    const sp = new URLSearchParams(window.location.search);
+    if (![...sp.keys()].length) return null;
+    const out = {};
+    for (const k of URL_STR_KEYS) if (sp.has(k)) out[k] = sp.get(k);
+    for (const k of URL_NUM_KEYS) if (sp.has(k)) { const v = Number(sp.get(k)); if (Number.isFinite(v)) out[k] = v; }
+    return out;
+  }
+
+  function syncUrl(s) {
+    if (!window.history || !window.history.replaceState) return;
+    const sp = new URLSearchParams();
+    for (const k of URL_STR_KEYS) sp.set(k, s[k]);
+    for (const k of URL_NUM_KEYS) if (Number.isFinite(s[k])) sp.set(k, String(s[k]));
+    const hash = window.location.hash || "#analyser";
+    window.history.replaceState(null, "", `${window.location.pathname}?${sp.toString()}${hash}`);
+  }
+
+  function syncPresets(s) {
+    document.querySelectorAll(".preset-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.preset === s.guide);
+    });
   }
 
   // ------------------------------------------------------------ wiring
   function wire() {
     $("menuToggle").addEventListener("click", () => $("nav").classList.toggle("open"));
-    document.querySelectorAll("#nav a").forEach((a) => a.addEventListener("click", () => $("nav").classList.remove("open")));
+    const navLinks = [...document.querySelectorAll("#nav a")];
+    const setActiveNav = (hash) => {
+      navLinks.forEach((a) => a.classList.toggle("active", a.getAttribute("href") === hash));
+    };
+    navLinks.forEach((a) => a.addEventListener("click", () => {
+      $("nav").classList.remove("open");
+      setActiveNav(a.getAttribute("href"));
+    }));
+    if ("IntersectionObserver" in window) {
+      const obs = new IntersectionObserver((entries) => {
+        for (const en of entries) {
+          if (en.isIntersecting) setActiveNav(`#${en.target.id}`);
+        }
+      }, { rootMargin: "-35% 0px -55% 0px" });
+      ["home", "analyser", "about"].forEach((id) => { const el = $(id); if (el) obs.observe(el); });
+    }
 
     $("guide").addEventListener("change", syncGuide);
     document.querySelectorAll('input[name="freqMode"]').forEach((r) => r.addEventListener("change", syncFreq));
     EXTRA_DEFS.forEach((def) => $(`on-${def.code}`).addEventListener("change", syncExtras));
 
-    $("inputForm").addEventListener("submit", (e) => { e.preventDefault(); run(); });
-    $("btnReset").addEventListener("click", () => { writeSettings(DEFAULTS); hideError(); });
-    $("btnSave").addEventListener("click", () => {
-      const s = readSettings();
-      const errs = validateSettings(s);
-      if (errs.length) { showError(errs.join(" ")); return; }
-      localStorage.setItem(STORE_KEY, JSON.stringify(s));
-      $("btnSave").textContent = "Saved ✓";
-      setTimeout(() => { $("btnSave").textContent = "Save"; }, 1500);
+    $("inputForm").addEventListener("submit", (e) => { e.preventDefault(); run(false); });
+    let autoTimer = null;
+    const scheduleAutoRun = () => {
+      if (!$("liveUpdate") || !$("liveUpdate").checked) return;
+      clearTimeout(autoTimer);
+      autoTimer = setTimeout(() => run(true), 180);
+    };
+    $("inputForm").addEventListener("input", scheduleAutoRun);
+    $("inputForm").addEventListener("change", scheduleAutoRun);
+
+    document.querySelectorAll(".preset-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const g = btn.dataset.preset;
+        $("guide").value = g;
+        syncGuide();
+        if (btn.dataset.f) {
+          document.querySelector('input[name="freqMode"][value="single"]').checked = true;
+          syncFreq();
+          $("f").value = btn.dataset.f;
+        }
+        if (g === "Custom") {
+          syncPresets({ guide: "Custom" });
+          $("a").focus();
+        } else {
+          run(true);
+        }
+      });
     });
-    $("btnLoad").addEventListener("click", () => {
-      const raw = localStorage.getItem(STORE_KEY);
-      if (!raw) { showError("No saved settings found in this browser. Use Save first, or upload a settings file."); return; }
-      writeSettings(JSON.parse(raw));
-      hideError();
-    });
-    $("btnJsonDown").addEventListener("click", () => {
+
+    $("btnReset").addEventListener("click", () => { writeSettings(DEFAULTS); hideError(); run(true); });
+    if ($("btnJsonDown")) $("btnJsonDown").addEventListener("click", () => {
       const s = readSettings();
       const errs = validateSettings(s);
       if (errs.length) { showError(errs.join(" ")); return; }
       downloadBlob(new Blob([JSON.stringify(s, null, 2)], { type: "application/json" }), "waveguide_settings.json");
     });
-    $("fileJson").addEventListener("change", (e) => {
+    if ($("fileJson")) $("fileJson").addEventListener("change", (e) => {
       const file = e.target.files[0];
       if (!file) return;
       const reader = new FileReader();
@@ -971,21 +1103,280 @@
     $("view3d").addEventListener("change", () => { if (state && state.mode) drawModeCharts(); });
     $("searchType").addEventListener("change", syncSearchInputs);
     $("btnSearch").addEventListener("click", doSearch);
-    $("btnExcel").addEventListener("click", exportExcel);
-    $("btnExcelQuick").addEventListener("click", exportExcel);
-    $("btnCsv").addEventListener("click", exportCsv);
+    if ($("btnPdfQuick")) $("btnPdfQuick").addEventListener("click", exportPdf);
+    if ($("btnCsv")) $("btnCsv").addEventListener("click", exportCsv);
     $("btnCsvQuick").addEventListener("click", exportCsv);
 
-    window.addEventListener("resize", () => { if (state) drawTab(document.querySelector("#tabs [aria-selected='true']").dataset.tab); });
+    const panelEl = document.querySelector(".panel");
+    if (panelEl && "ResizeObserver" in window) {
+      new ResizeObserver(() => requestAnimationFrame(syncPaneHeight)).observe(panelEl);
+    }
+    window.addEventListener("resize", () => {
+      if (state) {
+        syncPaneHeight();
+        drawTab(document.querySelector("#tabs [aria-selected='true']").dataset.tab);
+      }
+    });
+  }
+
+  // ------------------------------------------------------------ hero borderless 3D propagating waveguide wave
+  function initHeroWaveSphere() {
+    const canvas = $("heroWaveCanvas");
+    if (!canvas) return null;
+    const ctx2d = canvas.getContext("2d");
+    if (!ctx2d) return null;
+
+    // Rectangular waveguide normalized dimensions (a x b x L)
+    const W = 2.05, H = 0.96, L = 4.7;
+    const hw = W * 0.5, hh = H * 0.5, hl = L * 0.5;
+    const KZ = (2 * Math.PI) / (L / 1.5);
+
+    // Crisp stratified 3D volume inside the waveguide bore (32 x 9 x 12 = 3,456 dots)
+    const NZ = 32, NY = 9, NX = 12;
+    const COUNT = NZ * NY * NX;
+    const particles = [];
+    for (let kz = 0; kz < NZ; kz++) {
+      for (let iy = 0; iy < NY; iy++) {
+        for (let ix = 0; ix < NX; ix++) {
+          const u = (ix + 0.5) / NX;
+          const v = (iy + 0.5) / NY;
+          const w = (kz + 0.5) / NZ;
+          particles.push({ u, v, w, px: 0, py: 0, zCam: 0, scale: 1, field: 0 });
+        }
+      }
+    }
+
+    // More slanted 3/4 view showing more of the front-left aperture face, full 360° drag/inertia orbit
+    let yaw = 0.78, pitch = -0.24;
+    let vYaw = 0, vPitch = 0;
+    let dragging = false, lastPx = 0, lastPy = 0;
+
+    let width = 0, height = 0, dpr = 1;
+    let rafId = 0, visible = true;
+    const startTime = performance.now();
+    const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    function resize() {
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = rect.width;
+      height = rect.height;
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function project(x, y, z, cosY, sinY, cosX, sinX, fov, cx, cy) {
+      const x1 = x * cosY + z * sinY;
+      const z1 = -x * sinY + z * cosY;
+      const y2 = y * cosX - z1 * sinX;
+      const z2 = y * sinX + z1 * cosX;
+      const zCam = z2 + 5.0;
+      if (zCam < 0.8) return null;
+      const scale = fov / zCam;
+      return { x: cx + x1 * scale, y: cy - y2 * scale, zCam, scale };
+    }
+
+    function drawLine3D(a, b, color, lineWidth = 1, dash = null) {
+      if (!a || !b) return;
+      ctx2d.save();
+      ctx2d.strokeStyle = color;
+      ctx2d.lineWidth = lineWidth;
+      if (dash) ctx2d.setLineDash(dash);
+      ctx2d.beginPath();
+      ctx2d.moveTo(a.x, a.y);
+      ctx2d.lineTo(b.x, b.y);
+      ctx2d.stroke();
+      ctx2d.restore();
+    }
+
+    function drawFrame(now) {
+      if (!width || !height) return;
+      const t = reducedMotion ? 0.4 : (now - startTime) * 0.001;
+
+      if (!dragging) {
+        yaw += vYaw;
+        pitch += vPitch;
+        vYaw *= 0.93;
+        vPitch *= 0.93;
+      }
+
+      const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+      const cosX = Math.cos(pitch), sinX = Math.sin(pitch);
+      const fov = Math.min(width, height) * 1.48;
+      const cx = width * 0.54;
+      const cy = height * 0.43;
+
+      ctx2d.globalCompositeOperation = "source-over";
+      ctx2d.clearRect(0, 0, width, height);
+
+      const P = (x, y, z) => project(x, y, z, cosY, sinY, cosX, sinX, fov, cx, cy);
+      const c000 = P(-hw, -hh, -hl), c100 = P(hw, -hh, -hl), c110 = P(hw, hh, -hl), c010 = P(-hw, hh, -hl);
+      const c001 = P(-hw, -hh, hl),  c101 = P(hw, -hh, hl),  c111 = P(hw, hh, hl),  c011 = P(-hw, hh, hl);
+
+      // ---- PASS 1: Transverse framing rings ----
+      for (const frac of [-0.33, 0, 0.33]) {
+        const zRing = frac * hl;
+        const r0 = P(-hw, -hh, zRing), r1 = P(hw, -hh, zRing), r2 = P(hw, hh, zRing), r3 = P(-hw, hh, zRing);
+        const ringCol = "rgba(148, 197, 255, 0.16)";
+        drawLine3D(r0, r1, ringCol, 1, [4, 4]);
+        drawLine3D(r1, r2, ringCol, 1, [4, 4]);
+        drawLine3D(r2, r3, ringCol, 1, [4, 4]);
+        drawLine3D(r3, r0, ringCol, 1, [4, 4]);
+      }
+
+      // ---- PASS 2: Crisp depth-sorted TE10 propagating wave particles ----
+      const omega = 3.0;
+      for (let i = 0; i < COUNT; i++) {
+        const p = particles[i];
+        const wDrift = (p.w + t * 0.05) % 1;
+        const x = (p.u - 0.5) * W;
+        const z = (wDrift - 0.5) * L;
+
+        const E = Math.sin(Math.PI * p.u) * Math.cos(KZ * z - omega * t);
+        const yBase = (p.v - 0.5) * H * 0.66;
+        const y = Math.max(-hh * 0.90, Math.min(hh * 0.90, yBase + E * hh * 0.48));
+
+        const pr = P(x, y, z);
+        if (!pr) { p.zCam = -1; continue; }
+        p.px = pr.x;
+        p.py = pr.y;
+        p.zCam = pr.zCam;
+        p.scale = pr.scale;
+        p.field = E;
+      }
+
+      particles.sort((a, b) => b.zCam - a.zCam);
+
+      for (let i = 0; i < COUNT; i++) {
+        const p = particles[i];
+        if (p.zCam <= 0) continue;
+
+        const mag = Math.min(1, Math.abs(p.field));
+        const depthFade = Math.max(0.22, Math.min(1, 1.38 - (p.zCam - 2.6) / 5.4));
+        const alpha = (0.16 + mag * 0.84) * depthFade;
+        const dotR = (0.75 + mag * 0.95) * Math.min(1.2, p.scale / 82);
+
+        let rC, gC, bC;
+        if (mag < 0.16) {
+          rC = 148; gC = 163; bC = 184;
+        } else if (p.field >= 0) {
+          rC = Math.round(56 + mag * 180);
+          gC = Math.round(189 + mag * 62);
+          bC = 255;
+        } else {
+          rC = 252;
+          gC = Math.round(113 + mag * 75);
+          bC = Math.round(113 + mag * 75);
+        }
+
+        ctx2d.fillStyle = `rgba(${rC},${gC},${bC},${alpha.toFixed(3)})`;
+        ctx2d.beginPath();
+        ctx2d.arc(p.px, p.py, Math.max(0.65, dotR), 0, Math.PI * 2);
+        ctx2d.fill();
+      }
+
+      // ---- PASS 3: Full 360°-readable rectangular waveguide frame ----
+      const railCol = "rgba(148, 197, 255, 0.36)";
+      const apertureCol = "rgba(224, 242, 254, 0.65)";
+      const farCol = "rgba(148, 197, 255, 0.36)";
+      // 4 longitudinal rails
+      drawLine3D(c000, c001, railCol, 1.2);
+      drawLine3D(c100, c101, railCol, 1.2);
+      drawLine3D(c110, c111, railCol, 1.2);
+      drawLine3D(c010, c011, railCol, 1.2);
+      // Input aperture
+      drawLine3D(c000, c100, apertureCol, 1.45);
+      drawLine3D(c100, c110, apertureCol, 1.45);
+      drawLine3D(c110, c010, apertureCol, 1.45);
+      drawLine3D(c010, c000, apertureCol, 1.45);
+      // Output aperture
+      drawLine3D(c001, c101, farCol, 1.2);
+      drawLine3D(c101, c111, farCol, 1.2);
+      drawLine3D(c111, c011, farCol, 1.2);
+      drawLine3D(c011, c001, farCol, 1.2);
+    }
+
+    function loop(now) {
+      rafId = requestAnimationFrame(loop);
+      if (!visible || document.hidden) return;
+      drawFrame(now);
+    }
+
+    function onPointerDown(e) {
+      dragging = true;
+      vYaw = 0;
+      vPitch = 0;
+      lastPx = e.clientX;
+      lastPy = e.clientY;
+      canvas.setPointerCapture(e.pointerId);
+    }
+    function onPointerMove(e) {
+      if (!dragging) return;
+      const dx = e.clientX - lastPx;
+      const dy = e.clientY - lastPy;
+      lastPx = e.clientX;
+      lastPy = e.clientY;
+      vYaw = dx * 0.008;
+      vPitch = dy * 0.008;
+      yaw += vYaw;
+      pitch += vPitch;
+    }
+    function onPointerUp(e) {
+      if (dragging) {
+        dragging = false;
+        try { canvas.releasePointerCapture(e.pointerId); } catch {}
+      }
+    }
+    function onPointerLeave() {
+      dragging = false;
+    }
+
+    resize();
+    const ro = "ResizeObserver" in window ? new ResizeObserver(() => { resize(); if (reducedMotion) drawFrame(performance.now()); }) : null;
+    if (ro) ro.observe(canvas);
+    else window.addEventListener("resize", resize);
+
+    let io = null;
+    if ("IntersectionObserver" in window) {
+      io = new IntersectionObserver((entries) => {
+        visible = entries[0] ? entries[0].isIntersecting : true;
+      }, { threshold: 0.05 });
+      io.observe(canvas);
+    }
+
+    canvas.addEventListener("pointerdown", onPointerDown);
+    canvas.addEventListener("pointermove", onPointerMove);
+    canvas.addEventListener("pointerup", onPointerUp);
+    canvas.addEventListener("pointerleave", onPointerLeave);
+
+    if (reducedMotion) drawFrame(performance.now());
+    else rafId = requestAnimationFrame(loop);
+
+    function destroy() {
+      cancelAnimationFrame(rafId);
+      if (ro) ro.disconnect();
+      else window.removeEventListener("resize", resize);
+      if (io) io.disconnect();
+      canvas.removeEventListener("pointerdown", onPointerDown);
+      canvas.removeEventListener("pointermove", onPointerMove);
+      canvas.removeEventListener("pointerup", onPointerUp);
+      canvas.removeEventListener("pointerleave", onPointerLeave);
+    }
+    window.addEventListener("pagehide", destroy, { once: true });
+    return destroy;
   }
 
   // ------------------------------------------------------------ start
   document.addEventListener("DOMContentLoaded", () => {
     buildStatic();
     wire();
-    writeSettings(DEFAULTS);
+    initHeroWaveSphere();
+    const fromUrl = readUrlSettings();
+    writeSettings(fromUrl ? { ...DEFAULTS, ...fromUrl } : DEFAULTS);
     syncSearchInputs();
     typeset(document.body);     // typeset the formulas written in the page text
-    run();                      // show a default analysis straight away
+    run(true);                  // show a default analysis straight away without hijacking scroll
   });
 })();

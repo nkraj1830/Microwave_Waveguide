@@ -7,14 +7,24 @@
 const CHARTS = (() => {
   "use strict";
 
-  const COLORS = { navy: "#1F4E78", red: "#C0392B", blue: "#1F77B4", grey: "#8A94A6", green: "#2E7D32" };
+  const COLORS = { navy: "#2A6BA8", red: "#C43B3B", blue: "#3B82C4", grey: "#8A94A6", green: "#2D8C3A" };
+
+  // Classic CST Studio Suite Rainbow colormap (deep blue -> cyan -> green -> yellow -> red)
+  const CST_SCALE = [
+    [0.0, "#00008F"],
+    [0.2, "#0055FF"],
+    [0.4, "#00D8FF"],
+    [0.6, "#55FF55"],
+    [0.8, "#FFBF00"],
+    [1.0, "#D80000"],
+  ];
 
   function layout(title, extra = {}) {
     return Object.assign({
-      title: { text: title, font: { size: 15, color: "#1B2A41" } },
+      title: { text: title, font: { size: 15, color: "#0e2239" } },
       paper_bgcolor: "#FFFFFF",
       plot_bgcolor: "#FFFFFF",
-      font: { family: "Inter, system-ui, sans-serif", size: 12, color: "#33415C" },
+      font: { family: "Inter, system-ui, sans-serif", size: 12, color: "#163456" },
       margin: { l: 60, r: 30, t: 60, b: 55 },
       hovermode: "closest",
       legend: { orientation: "h", y: -0.2 },
@@ -41,17 +51,18 @@ const CHARTS = (() => {
       }), CONFIG);
   }
 
-  // 2D transverse pattern: colour = longitudinal field, arrows = transverse E drawn with equal x and y scale
+  // 2D transverse pattern (CST Studio Suite style): colour = |E| with CST rainbow & contour lines, arrows = transverse E
   function field2d(div, ctx) {
     const { md, an } = ctx;
     const cfg = an.cfg;
-    const NX = 31, NY = 21;
+    const NX = 35, NY = 25;
     const pat = WG.fieldPattern(md.kind, md.m, md.n, cfg.a, cfg.b, NX, NY);
     const { xs, ys } = pat;
     let norm = 1e-12;
     for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++)
       norm = Math.max(norm, Math.hypot(pat.Ex[j][i], pat.Ey[j][i]));
-    const arrowLen = 0.045 * Math.max(cfg.a, cfg.b);   // longest arrow, same length in x and y
+    const emag = pat.Ex.map((row, j) => row.map((ex, i) => Math.hypot(ex, pat.Ey[j][i]) / norm));
+    const arrowLen = 0.048 * Math.max(cfg.a, cfg.b);
     const ax = [], ay = [];
     const step = 3;
     for (let j = 0; j < NY; j += step) for (let i = 0; i < NX; i += step) {
@@ -60,21 +71,21 @@ const CHARTS = (() => {
       ay.push(ys[j], ys[j] + uy, null);
     }
     Plotly.newPlot(div, [
-      { type: "contour", x: xs, y: ys, z: pat.S, colorscale: "RdBu", reversescale: true,
-        colorbar: { title: { text: `${pat.sName} (norm.)` } },
-        hovertemplate: "x = %{x:.2f} mm<br>y = %{y:.2f} mm<extra></extra>" },
-      { type: "scatter", mode: "lines", x: ax, y: ay, line: { color: "#111", width: 1.4 },
+      { type: "contour", x: xs, y: ys, z: emag, colorscale: CST_SCALE, zmin: 0, zmax: 1,
+        contours: { coloring: "heatmap", showlines: true, start: 0, end: 1, size: 0.1 },
+        line: { color: "rgba(15, 23, 42, 0.25)", width: 0.7 },
+        colorbar: { title: { text: "|E| (norm.)" }, thickness: 14 },
+        hovertemplate: "x = %{x:.2f} mm<br>y = %{y:.2f} mm<br>|E| = %{z:.3f}<extra></extra>" },
+      { type: "scatter", mode: "lines", x: ax, y: ay, line: { color: "#FFFFFF", width: 1.5 },
         hoverinfo: "skip", name: "E transverse" },
-    ], layout(`${md.name}: contour of ${pat.sName} and transverse E (arrows)`, {
+    ], layout(`${md.name}: CST-style |E| contour & transverse E`, {
       xaxis: { title: "x (mm)", range: [0, cfg.a], scaleanchor: "y" },
       yaxis: { title: "y (mm)", range: [0, cfg.b] },
       showlegend: false,
     }), CONFIG);
   }
 
-  // 3D view. view = "both" (contour planes and wave arrows), "contour" or "wave".
-  // Contour planes: the field on cross-sections every quarter guide wavelength, coloured red (+) and blue (-).
-  // Wave: transverse E arrows with half-wave planes. Both are animated through one period.
+  // 3D view (CST Studio Suite style): solid 6-face rectangular waveguide painted with |E| CST Rainbow contours + optional E-field arrows.
   function field3d(div, ctx) {
     const { md, an, f } = ctx;
     const cfg = an.cfg;
@@ -88,36 +99,58 @@ const CHARTS = (() => {
     const g = WG.field3d(md.kind, md.m, md.n, a, b, p.beta, 5, 3, 28, 2);
     const omega = 2 * Math.PI * f * 1e9;
     const period = 1 / f;                       // ns
-    const lz = g.lzMM, lam = g.lamMM;
-    const scale = 0.9 * g.spacing;              // arrow length in mm for a unit vector
-    const showWave = view !== "contour";
+    const lz = g.lzMM;
+    const scale = 0.9 * g.spacing;
+    const showWave = view === "wave";
     const showContour = view !== "wave";
 
-    // ---- contour planes
-    const NX = 31, NY = 21, NP = 9;
-    const xs = WG.linspace(0, a, NX), ys = WG.linspace(0, b, NY);
+    // ---- 6 outer waveguide faces with CST |E| contour (lean grid for smooth animation)
+    const NX = 15, NY = 9, NZ = 25;
+    const xs = WG.linspace(0, a, NX), ys = WG.linspace(0, b, NY), zs = WG.linspace(0, lz, NZ);
     const pat = WG.fieldPattern(md.kind, md.m, md.n, a, b, NX, NY);
-    let base;                                    // normalised field on the cross-section (-1..1)
-    if (md.kind === "TE") {
-      let ex = 1e-12, ey = 1e-12;
-      for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
-        ex = Math.max(ex, Math.abs(pat.Ex[j][i])); ey = Math.max(ey, Math.abs(pat.Ey[j][i]));
-      }
-      const useX = ex >= ey;
-      const src = useX ? pat.Ex : pat.Ey, peak = useX ? ex : ey;
-      base = src.map((row) => row.map((v) => v / peak));
-    } else {
-      let sMax = 1e-12;
-      for (const row of pat.S) for (const v of row) sMax = Math.max(sMax, Math.abs(v));
-      base = pat.S.map((row) => row.map((v) => v / sMax));
+    let ePeak = 1e-12, sMax = 1e-12;
+    for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
+      ePeak = Math.max(ePeak, Math.hypot(pat.Ex[j][i], pat.Ey[j][i]));
+      sMax = Math.max(sMax, Math.abs(pat.S[j][i]));
     }
-    const zk = WG.linspace(0, lz, NP);
-    const zGrid = zk.map((z) => Array.from({ length: NY }, () => Array(NX).fill(z)));
-    const planeColour = (t, k) => base.map((row) => row.map((v) =>
-      v * Math.cos(omega * t - g.beta * zk[k] * 1e-3)));
-    const colourTitle = md.kind === "TE" ? "E transverse (norm.)" : "Ez (norm.)";
+    const crossMag = pat.Ex.map((row, j) => row.map((ex, i) =>
+      md.kind === "TE" ? Math.hypot(ex, pat.Ey[j][i]) / ePeak : Math.abs(pat.S[j][i]) / sMax));
 
-    // ---- wave arrows (same construction as before)
+    // Top (y=b) & Bottom (y=0) grids (NZ x NX)
+    const topX = zs.map(() => xs.slice());
+    const topY = zs.map(() => Array(NX).fill(b));
+    const botY = zs.map(() => Array(NX).fill(0));
+    const topZ = zs.map((z) => Array(NX).fill(z));
+    const topRow = crossMag[NY - 1], botRow = crossMag[0];
+
+    // Left (x=0) & Right (x=a) grids (NZ x NY)
+    const leftX = zs.map(() => Array(NY).fill(0));
+    const rightX = zs.map(() => Array(NY).fill(a));
+    const sideY = zs.map(() => ys.slice());
+    const sideZ = zs.map((z) => Array(NY).fill(z));
+    const leftCol = crossMag.map((r) => r[0]), rightCol = crossMag.map((r) => r[NX - 1]);
+
+    // Front (z=0) & Back (z=lz) port grids (NY x NX)
+    const zFront = Array.from({ length: NY }, () => Array(NX).fill(0));
+    const zBack  = Array.from({ length: NY }, () => Array(NX).fill(lz));
+
+    const faceColors = (t) => {
+      const cosZ = zs.map((z) => Math.abs(Math.cos(omega * t - g.beta * z * 1e-3)));
+      const cTop = cosZ.map((c) => topRow.map((v) => v * c));
+      const cBot = cosZ.map((c) => botRow.map((v) => v * c));
+      const cLeft = cosZ.map((c) => leftCol.map((v) => v * c));
+      const cRight = cosZ.map((c) => rightCol.map((v) => v * c));
+      const c0 = Math.abs(Math.cos(omega * t));
+      const cL = Math.abs(Math.cos(omega * t - g.beta * lz * 1e-3));
+      const cFront = crossMag.map((row) => row.map((v) => v * c0));
+      const cBack  = crossMag.map((row) => row.map((v) => v * cL));
+      return [cTop, cBot, cLeft, cRight, cFront, cBack];
+    };
+
+    const colourTitle = "|E| (norm.)";
+    const cstLight = { ambient: 0.92, diffuse: 0.15, specular: 0.05 };
+
+    // ---- wave arrows (used when view3d === "wave")
     function dynamicTraces(t) {
       const snap = WG.snapshot(g, omega, t);
       const L = { pX: [], pY: [], pZ: [], nX: [], nY: [], nZ: [] };
@@ -133,86 +166,92 @@ const CHARTS = (() => {
         T[side + "X"].push(tx); T[side + "Y"].push(ty); T[side + "Z"].push(tz);
       }
       return [
-        { type: "scatter3d", mode: "lines", x: L.pX, y: L.pY, z: L.pZ, line: { color: "#D62728", width: 6 }, name: "positive", hoverinfo: "skip" },
-        { type: "scatter3d", mode: "markers", x: T.pX, y: T.pY, z: T.pZ, marker: { color: "#D62728", size: 3.5 }, name: "+ tip", hoverinfo: "skip", showlegend: false },
-        { type: "scatter3d", mode: "lines", x: L.nX, y: L.nY, z: L.nZ, line: { color: "#1F77B4", width: 6 }, name: "negative", hoverinfo: "skip" },
-        { type: "scatter3d", mode: "markers", x: T.nX, y: T.nY, z: T.nZ, marker: { color: "#1F77B4", size: 3.5 }, name: "- tip", hoverinfo: "skip", showlegend: false },
+        { type: "scatter3d", mode: "lines", x: L.pX, y: L.pY, z: L.pZ, line: { color: "#D80000", width: 5 }, name: "positive", hoverinfo: "skip" },
+        { type: "scatter3d", mode: "markers", x: T.pX, y: T.pY, z: T.pZ, marker: { color: "#D80000", size: 3 }, name: "+ tip", hoverinfo: "skip", showlegend: false },
+        { type: "scatter3d", mode: "lines", x: L.nX, y: L.nY, z: L.nZ, line: { color: "#0055FF", width: 5 }, name: "negative", hoverinfo: "skip" },
+        { type: "scatter3d", mode: "markers", x: T.nX, y: T.nY, z: T.nZ, marker: { color: "#0055FF", size: 3 }, name: "- tip", hoverinfo: "skip", showlegend: false },
       ];
     }
 
-    // ---- assemble traces with known indices
+    // ---- assemble traces
     const traces = [];
     const waveIdx = [];
     if (showWave) { for (const t of dynamicTraces(0)) { waveIdx.push(traces.length); traces.push(t); } }
+
     const surfIdx = [];
     if (showContour) {
-      for (let k = 0; k < NP; k++) {
+      const c0 = faceColors(0);
+      const faceDefs = [
+        { x: topX, y: topY, z: topZ, sc: c0[0], showscale: true },
+        { x: topX, y: botY, z: topZ, sc: c0[1] },
+        { x: leftX, y: sideY, z: sideZ, sc: c0[2] },
+        { x: rightX, y: sideY, z: sideZ, sc: c0[3] },
+        { x: xs, y: ys, z: zFront, sc: c0[4] },
+        { x: xs, y: ys, z: zBack, sc: c0[5] },
+      ];
+      for (const fd of faceDefs) {
         surfIdx.push(traces.length);
-        traces.push({ type: "surface", x: xs, y: ys, z: zGrid[k], surfacecolor: planeColour(0, k),
-          colorscale: "RdBu", reversescale: true, cmin: -1, cmax: 1, opacity: 0.8,
-          showscale: k === 0, hoverinfo: "skip", showlegend: false,
-          colorbar: k === 0 ? { title: { text: colourTitle }, len: 0.6, thickness: 14, x: 1.02 } : undefined });
+        traces.push({
+          type: "surface", x: fd.x, y: fd.y, z: fd.z, surfacecolor: fd.sc,
+          colorscale: CST_SCALE, cmin: 0, cmax: 1, opacity: 1.0, lighting: cstLight,
+          showscale: !!fd.showscale, hoverinfo: "skip", showlegend: false,
+          colorbar: fd.showscale ? { title: { text: colourTitle }, len: 0.65, thickness: 14, x: 1.02 } : undefined,
+        });
       }
     }
 
-    // static guide walls, half-wave planes and labels
+    // Crisp CST-style port outlines (red) and longitudinal waveguide edges
     const wx = [0, a, a, 0, 0], wy = [0, 0, b, b, 0];
-    const wallX = [], wallY = [], wallZ = [];
-    for (const z0 of [0, lz]) { wallX.push(...wx, null); wallY.push(...wy, null); wallZ.push(...wx.map(() => z0), null); }
-    const corners = [[0, 0], [a, 0], [a, b], [0, b]];
-    for (const [cx, cy] of corners) { wallX.push(cx, cx, null); wallY.push(cy, cy, null); wallZ.push(0, lz, null); }
-    const hwX = [], hwY = [], hwZ = [], lblX = [], lblY = [], lblZ = [], lblT = [];
-    let k = 0;
-    while (k * lam / 2 <= lz + 1e-9) {
-      const zh = k * lam / 2;
-      hwX.push(...wx, null); hwY.push(...wy, null); hwZ.push(...wx.map(() => zh), null);
-      lblX.push(a); lblY.push(b); lblZ.push(zh); lblT.push(`${k / 2} λg`);
-      k++;
-    }
-    for (const t of [
-      { type: "scatter3d", mode: "lines", x: wallX, y: wallY, z: wallZ, line: { color: "#7F8C9B", width: 3 }, hoverinfo: "skip", name: "guide walls", showlegend: false },
-      { type: "scatter3d", mode: "lines", x: hwX, y: hwY, z: hwZ, line: { color: "#111", width: 2, dash: "dash" }, hoverinfo: "skip", name: "half-wave planes", showlegend: false },
-      { type: "scatter3d", mode: "text", x: lblX, y: lblY, z: lblZ, text: lblT, textposition: "top center", hoverinfo: "skip", showlegend: false },
-    ]) traces.push(t);
+    const portX = [], portY = [], portZ = [];
+    for (const z0 of [0, lz]) { portX.push(...wx, null); portY.push(...wy, null); portZ.push(...wx.map(() => z0), null); }
+    const railX = [], railY = [], railZ = [];
+    for (const [cx, cy] of [[0, 0], [a, 0], [a, b], [0, b]]) { railX.push(cx, cx, null); railY.push(cy, cy, null); railZ.push(0, lz, null); }
+    traces.push(
+      { type: "scatter3d", mode: "lines", x: portX, y: portY, z: portZ, line: { color: "#DC2626", width: 4 }, hoverinfo: "skip", showlegend: false },
+      { type: "scatter3d", mode: "lines", x: railX, y: railY, z: railZ, line: { color: "#1E293B", width: 2.5 }, hoverinfo: "skip", showlegend: false }
+    );
 
-    // ---- animation frames: each frame updates the arrows and/or the plane colours
+    // ---- animation frames
     const frames = [];
-    const N = 24;
+    const N = 16;
     for (let i = 0; i < N; i++) {
       const t = i * period * 1e-9 / N;
       const data = [], ids = [];
       if (showWave) { data.push(...dynamicTraces(t)); ids.push(...waveIdx); }
-      if (showContour) for (let kk = 0; kk < NP; kk++) { data.push({ surfacecolor: planeColour(t, kk) }); ids.push(surfIdx[kk]); }
+      if (showContour) {
+        const fc = faceColors(t);
+        for (let kk = 0; kk < surfIdx.length; kk++) { data.push({ surfacecolor: fc[kk] }); ids.push(surfIdx[kk]); }
+      }
       frames.push({ name: String(i), data, traces: ids });
     }
 
-    const note = view === "contour"
-      ? "Coloured planes: field on cross-sections every λg/4. Red = positive, blue = negative."
-      : view === "wave"
-        ? "Arrows: transverse E. Red = positive, blue = negative. Dashed planes every half guide wavelength (λg/2)."
-        : "Coloured planes: field on cross-sections every λg/4. Arrows: transverse E. Dashed planes every λg/2.";
+    const note = view === "wave"
+      ? "Arrows: transverse E. Drag to rotate 360°."
+      : "CST-style 3D |E| contour on waveguide surfaces. Drag to rotate 360°.";
 
+    const axisClean = { showgrid: false, zeroline: false, showbackground: false, showspikes: false, title: "" };
     const sceneCfg = {
-      xaxis: { title: "x (mm)", range: [0, a] },
-      yaxis: { title: "y (mm)", range: [0, b] },
-      zaxis: { title: "z (mm)", range: [0, lz] },
+      bgcolor: "#E5EAF1",
+      xaxis: { ...axisClean, range: [0, a] },
+      yaxis: { ...axisClean, range: [0, b] },
+      zaxis: { ...axisClean, range: [0, lz] },
       aspectmode: "data",
-      camera: { eye: { x: 1.6, y: -1.7, z: 0.9 } },
+      camera: { eye: { x: 1.7, y: 1.35, z: 1.1 } },
     };
-    const lay = layout(`${md.name} electric field in 3D  |  f = ${f} GHz`, {
+    const lay = layout(`${md.name} 3D Waveguide Contour  |  f = ${f} GHz`, {
       scene: sceneCfg,
-      margin: { l: 0, r: 0, t: 50, b: 0 },
-      legend: { orientation: "h", y: 0 },
-      annotations: [{ text: note, showarrow: false, xref: "paper", yref: "paper", x: 0, y: -0.02, font: { size: 11 } }],
+      dragmode: "orbit",
+      margin: { l: 10, r: 10, t: 56, b: 48 },
+      legend: { orientation: "h", x: 0.32, y: 1.08, xanchor: "left" },
       updatemenus: [{
         type: "buttons", direction: "left", x: 0.0, y: 1.08, xanchor: "left",
         buttons: [
-          { label: "Play", method: "animate", args: [null, { frame: { duration: 90, redraw: true }, fromcurrent: true, transition: { duration: 0 }, mode: "immediate" }] },
+          { label: "Play", method: "animate", args: [null, { frame: { duration: 75, redraw: true }, fromcurrent: true, transition: { duration: 0 }, mode: "immediate" }] },
           { label: "Pause", method: "animate", args: [[null], { frame: { duration: 0, redraw: false }, mode: "immediate", transition: { duration: 0 } }] },
         ],
       }],
       sliders: [{
-        active: 0, x: 0.1, len: 0.9, y: 0,
+        active: 0, x: 0.06, len: 0.88, y: 0, pad: { t: 8, b: 6 },
         currentvalue: { prefix: "Phase step: ", font: { size: 12 } },
         steps: frames.map((fr, i) => ({ label: String(i), method: "animate",
           args: [[fr.name], { mode: "immediate", frame: { duration: 0, redraw: true }, transition: { duration: 0 } }] })),
